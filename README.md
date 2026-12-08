@@ -43,7 +43,9 @@ default). With the `jax` search backend:
   `viperleed` (`viperleed.calc.files.new_displacements`), which supports,
   e.g., `OFFSETS`.
 - Calculations with multiple structural domains are not supported.
-- `MAX_TL_DISPLACEMENT` is not taken into account during the search.
+- `MAX_TL_DISPLACEMENT` is checked by `viperleed` after each search block, as
+  for the TensErLEED search (e.g., a new reference calculation runs, then the
+  search continues with the new tensors), not during the search.
 - The intermediate results of each optimizer (`POSCAR_*_intermediate`,
   `VIBROCC_*_intermediate`, `*_history.npz`) and the tree views of the
   parameter space (`parameter_space_*.pdf`, if `graphviz` is installed) are
