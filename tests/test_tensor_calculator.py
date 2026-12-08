@@ -181,3 +181,22 @@ def test_compare_known_delta_amplitudes_tenserleed(
     assert delta_amps == pytest.approx(
         expected['delta_amplitudes'], abs=expected['compare_abs']
     )
+
+
+@pytest.mark.parametrize(
+    'unit_cell,area',
+    (
+        ([[2.0, 0.0], [0.0, 3.0]], 6.0),
+        ([[2.0, 1.0], [0.0, np.sqrt(3)]], 2 * np.sqrt(3)),
+        ([[0.0, 2.0], [3.0, 0.0]], 6.0),  # Left-handed
+    ),
+)
+def test_unit_cell_area(unit_cell, area):
+    """Check the area of a 2D unit cell (columns are the vectors)."""
+    from types import SimpleNamespace
+
+    from viperleed_jax.tensor_calculator import TensorLEEDCalculator
+
+    fake = SimpleNamespace(unit_cell=np.array(unit_cell))
+    calc_area = TensorLEEDCalculator.unit_cell_area.fget(fake)
+    assert float(calc_area) == pytest.approx(area)
