@@ -1,4 +1,4 @@
-"""Tests for the entry points used by the viperleed.calc.vlj hooks."""
+"""Tests for the entry points used by the jax search backend."""
 
 __authors__ = ('Florian Kraushofer (@fkraushofer)',)
 __created__ = '2026-11-26'
@@ -21,6 +21,7 @@ from viperleed_jax.from_objects import (
 )
 from viperleed_jax.from_state import run_viperleed_initialization
 from viperleed_jax.optimization.iterator import OptimizerIterator
+from viperleed_jax.plugin.parameters import get_settings
 
 _CMAES = optimization.optimizer.CMAESOptimizer
 _SLSQP = optimization.optimizer.GradFreeSLSQPOptimizer
@@ -28,15 +29,16 @@ _SLSQP = optimization.optimizer.GradFreeSLSQPOptimizer
 
 def test_optimizer_chain(monkeypatch):
     """Check that a CMAES -> SLSQP chain hands the clipped result on."""
-    # Set up rpars and the calculator as calc/vlj/search.py does
+    # Set up rpars and the calculator as viperleed_jax.plugin.search does
     state = run_viperleed_initialization(_DATA_PATH)
     slab, rpars = state.slab, state.rpars
-    rpars.VLJ_ALGO = ['CMAES', 'SLSQP']
-    rpars.VLJ_CONFIG['preoptimize_v0r'] = False
-    rpars.vlj_algo_settings['CMAES'].update(
+    settings = get_settings(rpars)
+    settings['VLJ_ALGO']['algorithms'] = ['CMAES', 'SLSQP']
+    settings['VLJ_CONFIG']['preoptimize_v0r'] = False
+    settings['VLJ_ALGO']['CMAES'].update(
         pop=6, max_gens=2, convergence_gens=2
     )
-    rpars.vlj_algo_settings['SLSQP'].update(grad=False)
+    settings['VLJ_ALGO']['SLSQP'].update(grad=False)
 
     parameter_space = setup_tl_parameter_space(slab, rpars)
     disp_file = DisplacementsFile()

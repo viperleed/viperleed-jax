@@ -45,6 +45,7 @@ from viperleed_jax.lib_intensity import (
     sum_intensity,
 )
 from viperleed_jax.numerical_library import with_jax
+from viperleed_jax.plugin.parameters import get_settings
 from viperleed.calc.lib.rfactor.pendry import r_pendry
 from viperleed.calc.lib.rfactor.selection import select_rfactor_by_name
 from viperleed.calc.lib.rfactor.utils import average_beam_array
@@ -92,9 +93,10 @@ class TensorLEEDCalculator:
         self.ref_calc_params = ref_calc_params
         self.ref_calc_result = ref_calc_result
         self.phaseshifts = phaseshifts
+        settings = get_settings(rparams)
 
         if recalculate_ref_t_matrices is None:
-            self.recalculate_ref_t_matrices = rparams.VLJ_CONFIG[
+            self.recalculate_ref_t_matrices = settings['VLJ_CONFIG'][
                 'recalc_ref_t_matrices'
             ]
         else:
@@ -111,7 +113,7 @@ class TensorLEEDCalculator:
             )
             self.interpolation_deg = interpolation_deg
         self.bc_type = bc_type
-        self.use_symmetry = rparams.VLJ_CONFIG['use_symmetry']
+        self.use_symmetry = settings['VLJ_CONFIG']['use_symmetry']
 
         # get beam correspondence
         # note that beams with no experimental correspondence are assigned -1
@@ -182,8 +184,8 @@ class TensorLEEDCalculator:
 
         self.delta_amp_prefactors = self._calc_delta_amp_prefactors()
 
-        self._requested_batch_energies = rparams.VLJ_BATCH['energies']
-        self._requested_batch_atoms = rparams.VLJ_BATCH['atoms']
+        self._requested_batch_energies = settings['VLJ_BATCH']['energies']
+        self._requested_batch_atoms = settings['VLJ_BATCH']['atoms']
 
         # default R-factor is Pendry
         self.rfactor_func = r_pendry

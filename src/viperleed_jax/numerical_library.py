@@ -16,8 +16,7 @@ __created__ = '2026-12-08'
 __copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
-from functools import partial
-from functools import wraps
+from functools import partial, wraps
 
 from viperleed.calc.lib import dynamic_numerical_lib as dnl
 

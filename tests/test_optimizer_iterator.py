@@ -18,11 +18,11 @@ _TARGET = np.array([0.3, 0.6])
 @pytest.mark.parametrize('grad', (True, False), ids=('grad', 'grad-free'))
 def test_bfgs(grad):
     """Check that the BFGS optimizers run, with and without gradients."""
-    rpars = SimpleNamespace(
-        VLJ_ALGO=['BFGS'],
-        VLJ_CONFIG={'precondition': False},
-        vlj_algo_settings={'BFGS': {'grad': grad}},
-        )
+    settings = {
+        'VLJ_ALGO': {'algorithms': ['BFGS'], 'BFGS': {'grad': grad}},
+        'VLJ_CONFIG': {'precondition': False},
+        }
+    rpars = SimpleNamespace(backend_settings={'jax': settings})
     calculator = MagicMock()          # with a quadratic R
     calculator.n_free_parameters = len(_TARGET)
     calculator.parameter_space.get_parameter_names.return_value = ['a', 'b']
