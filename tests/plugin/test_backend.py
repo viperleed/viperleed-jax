@@ -168,20 +168,65 @@ class TestSectionLoop:
         slab.preprocessed = True
         slab.__iter__.return_value = []
 
+        r_factors = iter(())
+
         def _fake_run_section(index, _, rpars_):
             rpars_.runHistory.append(index)
+            if index == 3:  # The search sets the R factor of its block
+                rpars_.last_R = next(r_factors, 0.1)
+                _run.searched_blocks.append(rpars_.search_index)
         mocker.patch(f'{self._module}.run_section', _fake_run_section)
 
-        def _run(sections):
+        def _run(sections, n_blocks=1, loops=(), search_r=()):
+            nonlocal r_factors
+            r_factors = iter(search_r)
+            _run.searched_blocks = []
             rpars = Rparams()
             rpars.HALTING = 3  # Don't halt
             rpars.fileLoaded['EXPBEAMS'] = True
             rpars.BACKEND['search'] = 'jax'
             rpars.RUN = list(sections)
-            rpars.disp_blocks = [('', 'block')]
+            rpars.disp_blocks = [('', f'block {i}') for i in range(n_blocks)]
+            rpars.disp_loops = list(loops)
             exit_code, _ = section_loop(rpars, slab)
             return exit_code, rpars.runHistory
         return _run
+
+    _blocks = {  # n_blocks, loops, R of each search, searched blocks
+        'one block': (1, (), (), [0]),
+        'two blocks': (2, (), (), [0, 1]),
+        # The loop repeats while its R improves (0.2 < inf), then
+        # stops (0.25 > 0.2): its last block decides
+        'loop': (2, ((0, 1),), (0.3, 0.2, 0.15, 0.25), [0, 1, 0, 1]),
+        'loop then block': (3, ((0, 1),), (0.3, 0.2, 0.15, 0.25),
+                            [0, 1, 0, 1, 2]),
+        }
+
+    # pylint: disable-next=too-many-arguments,too-many-positional-arguments
+    @pytest.mark.parametrize('n_blocks,loops,search_r,expect',
+                             _blocks.values(), ids=_blocks)
+    def test_blocks_driven_by_viperleed(self, n_blocks, loops, search_r,
+                                        expect, run):
+        """Check that viperleed runs the search once per block and loop."""
+        exit_code, history = run([0, 3], n_blocks, loops, search_r)
+        assert exit_code == 0
+        assert run.searched_blocks == expect
+        assert history == [0] + [3] * len(expect)
+
+    def test_errorcalc_refused(self, run, caplog):
+        """Check that nothing runs if section 5 follows a jax search."""
+        exit_code, history = run([0, 1, 3, 5])
+        assert exit_code == 2
+        assert not history
+        assert 'error calculation' in caplog.text
+
+    def test_max_tl_displacement_refcalc(self, run, mocker):
+        """Check that a refcalc, and no deltas, follow a too-large move."""
+        mocker.patch(f'{self._module}._check_exceeds_tl_limit',
+                     side_effect=(True, False))
+        exit_code, history = run([0, 1, 3], n_blocks=2)
+        assert exit_code == 0
+        assert history == [0, 1, 11, 3, 1, 11, 3]
 
     _search_unit = {  # RUN, expected history
         'search': ([0, 3], [0, 3]),
@@ -202,13 +247,6 @@ class TestSectionLoop:
         'rfactor': [0, 12],
         'superpos after refcalc': [0, 1, 3, 1, 31],
         }
-
-    def test_errorcalc_refused(self, run, caplog):
-        """Check that nothing runs if section 5 follows a jax search."""
-        exit_code, history = run([0, 1, 3, 5])
-        assert exit_code == 2
-        assert not history
-        assert 'error calculation' in caplog.text
 
     @pytest.mark.parametrize('sections', _alone.values(), ids=_alone)
     def test_superpos_alone_refused(self, sections, run, caplog):
