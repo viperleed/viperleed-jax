@@ -45,8 +45,12 @@ cuda12 = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["viperleed_jax"]
-namespaces = false
+include = ["viperleed_jax*"]
+namespaces = true  # Some subpackages have no __init__.py
+
+[tool.setuptools.package-data]
+# Precomputed tables loaded at import time
+viperleed_jax = ['*.npy']
 
 
 [tool.pylint]
