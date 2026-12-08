@@ -13,7 +13,10 @@ import numpy as np
 import tqdm
 from jax import numpy as jnp
 
-from viperleed_jax import atomic_units
+from viperleed_jax import (
+    atomic_units,
+    jax_config,  # noqa: F401  # Configure JAX
+)
 from viperleed_jax.constants import HARTREE
 from viperleed_jax.dense_quantum_numbers import (
     DENSE_L,

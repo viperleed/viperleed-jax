@@ -7,6 +7,7 @@ from functools import partial
 
 import jax
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.atomic_units import to_internal_displacement_vector
 from viperleed_jax.lib.calculator import normalize_occ_vector
 from viperleed_jax.transformation_tree.derived_quantities import (

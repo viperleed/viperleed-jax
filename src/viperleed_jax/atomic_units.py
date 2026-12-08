@@ -11,6 +11,7 @@ __license__ = 'GPLv3+'
 import jax
 import jax.numpy as jnp
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.constants import BOHR, HARTREE
 
 

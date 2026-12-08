@@ -13,6 +13,7 @@ import jax.numpy as jnp
 import numpy as np
 from jax import jit, vmap
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.dense_quantum_numbers import (
     DENSE_QUANTUM_NUMBERS,
     MAXIMUM_LMAX,

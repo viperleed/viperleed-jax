@@ -12,6 +12,8 @@ import jax.numpy as jnp
 import numpy as np
 from spbessax import functions
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
+
 # in June 2025 jax.scipy.special.sph_harm was deprecated in favor of
 # jax.scipy.special.sph_harm_y which has swapped theta & phi and m & n
 try:

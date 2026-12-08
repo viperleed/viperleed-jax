@@ -11,7 +11,6 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 import numpy as np
-import interpax
 from interpax import CubicSpline
 from viperleed.calc import LOGGER as logger
 from viperleed.calc.files.iorfactor import (
@@ -19,10 +18,10 @@ from viperleed.calc.files.iorfactor import (
     prepare_rfactor_energy_ranges,
 )
 from viperleed.calc.lib import leedbase
-from viperleed.calc.lib import dynamic_numerical_lib as dnl
 from viperleed.calc.lib import spline_interpolation
 
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax import utils
 from viperleed_jax.batching import Batching
 from viperleed_jax.constants import BOHR, HARTREE
@@ -45,23 +44,11 @@ from viperleed_jax.lib_intensity import (
     intensity_prefactors,
     sum_intensity,
 )
+from viperleed_jax.numerical_library import with_jax
 from viperleed.calc.lib.rfactor.pendry import r_pendry
 from viperleed.calc.lib.rfactor.selection import select_rfactor_by_name
 from viperleed.calc.lib.rfactor.utils import average_beam_array
 
-
-### SWAP NumPy and SciPy for JAX and Interpax ###
-
-# swap out numpy for jax.numpy
-dnl.xp = jnp
-dnl.stop_gradient = jax.lax.stop_gradient
-# swap bincount, vmap and segement_sum
-dnl.bincount = jnp.bincount
-dnl.vmap = jax.vmap
-dnl.segment_sum = jax.ops.segment_sum
-# swap out scipy spline for interpax spline
-dnl.CubicSpline = partial(interpax.CubicSpline, check=False)
-dnl.PPoly = interpax.PPoly
 
 # JIT average_beam_array
 average_beam_array = jax.jit(
@@ -296,6 +283,7 @@ class TensorLEEDCalculator:
     def set_rfactor(self, rfactor_name):
         self.rfactor_func = select_rfactor_by_name(rfactor_name)
 
+    @with_jax  # viperleed's spline interpolation must use JAX
     def set_experiment_intensity(self, comp_intensities, comp_energies):
         logger.debug(
             'Setting experimental intensities and initializing interpolators.'
@@ -608,6 +596,7 @@ class TensorLEEDCalculator:
             self.bc_type,
         )
 
+    @with_jax  # viperleed's R factor must use JAX
     def R(self, free_params, groups=None, **kwargs):
         """Evaluate R-factor."""
         if self.comp_intensities is None:
@@ -895,6 +884,7 @@ def batch_delta_amps(
     return jax.lax.map(calc_energy, energy_ids)
 
 
+@with_jax  # Traced with JAX also when called directly
 @partial(
     jax.jit,
     static_argnames=(

@@ -11,6 +11,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
+
 MAXIMUM_LMAX = 18
 
 # load precalculated dense quantum numbers

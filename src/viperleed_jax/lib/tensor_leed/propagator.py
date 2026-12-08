@@ -17,6 +17,7 @@ import numpy as np
 
 from viperleed.calc import LOGGER as logger
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.dense_quantum_numbers import DENSE_QUANTUM_NUMBERS
 from viperleed_jax.gaunt_coefficients import CSUM_COEFFS
 from viperleed_jax.lib.math import (

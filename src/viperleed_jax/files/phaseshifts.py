@@ -15,6 +15,7 @@ import logging
 import numpy as np
 from jax import numpy as jnp
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.atom_basis import SiteEl
 
 logger = logging.getLogger(__name__)

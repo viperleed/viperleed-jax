@@ -7,6 +7,7 @@ __created__ = '2025-06-25'
 import numpy as np
 from jax import numpy as jnp
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.lib.bounded_simplex import bounded_softmax_from_unit
 from viperleed_jax.lib.math import (
     EPS,

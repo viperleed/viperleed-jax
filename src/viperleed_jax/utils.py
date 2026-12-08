@@ -19,6 +19,8 @@ from viperleed.calc.files import beams as iobeams
 from viperleed.calc.files.iorfactor import beamlist_to_array
 from viperleed.calc.lib import leedbase
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
+
 logger = logging.getLogger(__name__)
 
 
