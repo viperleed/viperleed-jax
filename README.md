@@ -31,6 +31,10 @@ default). With the `jax` search backend:
 - The search also computes the *R* factor of the best structure: `viperleed`
   does not run superpos and the *R* factor (sections 31 and 12) after it.
   These sections cannot be requested on their own (e.g., `RUN = 31`).
+- `viperleed-jax` has no error calculation. The built-in one (section 5)
+  cannot follow a `jax` search in the same run, as it needs the inner
+  potential shift from a TensErLEED *R* factor: run it separately, with
+  `RUN = 5`.
 - As for the TensErLEED search, `viperleed` runs the search once for each
   block of the `DISPLACEMENTS` file, and repeats loops of blocks. Each block
   starts from the reference structure (displaced by `OFFSETS`, if any): the

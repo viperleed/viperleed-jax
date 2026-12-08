@@ -59,6 +59,24 @@ class TestCheck:
         with pytest.raises(BackendCheckError, match='DISPLACEMENTS'):
             JaxSearch().check(rpars)
 
+    _errorcalc = {  # RUN, raises
+        'after search': ([3, 5], True),
+        'after search and refcalc': ([1, 3, 1, 5], True),
+        'before search': ([5, 3], False),
+        'search only': ([1, 3], False),
+        }
+
+    @pytest.mark.parametrize('run,raises', _errorcalc.values(),
+                             ids=_errorcalc)
+    def test_errorcalc(self, run, raises, rpars):
+        """Check that an error calculation cannot follow a jax search."""
+        rpars.RUN = run
+        if not raises:
+            JaxSearch().check(rpars)
+            return
+        with pytest.raises(BackendCheckError, match='error calculation'):
+            JaxSearch().check(rpars)
+
     def test_missing_dependency(self, rpars, mocker):
         """Check complaints about dependencies that are not installed."""
         mocker.patch.object(JaxSearch, '_dependencies', ('not_a_package_x',))
@@ -184,6 +202,13 @@ class TestSectionLoop:
         'rfactor': [0, 12],
         'superpos after refcalc': [0, 1, 3, 1, 31],
         }
+
+    def test_errorcalc_refused(self, run, caplog):
+        """Check that nothing runs if section 5 follows a jax search."""
+        exit_code, history = run([0, 1, 3, 5])
+        assert exit_code == 2
+        assert not history
+        assert 'error calculation' in caplog.text
 
     @pytest.mark.parametrize('sections', _alone.values(), ids=_alone)
     def test_superpos_alone_refused(self, sections, run, caplog):
