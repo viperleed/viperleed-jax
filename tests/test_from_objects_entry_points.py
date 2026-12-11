@@ -5,6 +5,9 @@ __created__ = '2026-11-26'
 
 import numpy as np
 import pytest
+from viperleed.calc.classes.rparams.special.beam_incidence import (
+    BeamIncidence,
+)
 from viperleed.calc.files.new_displacements.file import DisplacementsFile
 
 from tests.fixtures.cu_111_fixed_l_max import (
@@ -94,3 +97,20 @@ def test_optimizer_chain(monkeypatch):
     assert iterator.current_x.shape == (n_params,)
     with pytest.raises(StopIteration):
         next(iterator)
+
+
+def test_calculator_takes_beam_incidence_from_rparams():
+    """Check that theta and phi come from rpars.BEAM_INCIDENCE (radians)."""
+    state = run_viperleed_initialization(_DATA_PATH)
+    slab, rpars = state.slab, state.rpars
+    # Oblique incidence with theta != phi, so that swapped angles,
+    # missing degree-to-radian conversion or hard-coded zeros fail
+    rpars.BEAM_INCIDENCE = BeamIncidence(theta=12.0, phi=30.0)
+    calculator = setup_tl_calculator(
+        slab,
+        rpars,
+        tensor_path=_LARGE_DATA_PATH / 'Tensors' / 'Tensors_001.zip',
+        phaseshifts_path=_DATA_PATH / 'PHASESHIFTS',
+    )
+    assert calculator.theta == pytest.approx(0.20943951023931956)  # 12 deg
+    assert calculator.phi == pytest.approx(0.5235987755982988)  # 30 deg
