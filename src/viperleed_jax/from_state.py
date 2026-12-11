@@ -5,7 +5,6 @@ __created__ = '2024-08-28'
 __copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
-import logging
 import os
 import shutil
 import tempfile
@@ -121,9 +120,6 @@ def run_viperleed_initialization(calc_path):
         msg = f'ViPErLEED Initialization failed with exit code {exit_code}.'
         raise RuntimeError(msg)
 
-    console_handler = logging.StreamHandler()
-
-    LOGGER.addHandler(console_handler)
     LOGGER.info('ViPErLEED initialization successful')
 
     # get slab and rparams from state
