@@ -41,7 +41,7 @@ from viperleed_jax.lib.derived_quantities.propagtor import Propagators
 from viperleed_jax.lib.derived_quantities.t_matrix import TMatrix
 from viperleed_jax.lib.tensor_leed.t_matrix import vib_dependent_tmatrix
 from viperleed_jax.lib_intensity import (
-    _wave_vectors,
+    compute_wave_vectors,
     intensity_prefactors,
     sum_intensity,
 )
@@ -452,7 +452,7 @@ class TensorLEEDCalculator:
         )
 
     def _eval_wave_vectors(self):
-        return _wave_vectors(
+        return compute_wave_vectors(
             self.ref_calc_params,
             self.theta,
             self.phi,

@@ -18,7 +18,28 @@ def sum_intensity(prefactors, reference_amplitudes, delta_amplitudes):
     return prefactors * abs(reference_amplitudes + delta_amplitudes) ** 2
 
 
-def _wave_vectors(ref_data, theta, phi, trar, beam_indices):
+def compute_wave_vectors(ref_data, theta, phi, trar, beam_indices):
+    """Return incident and outgoing wave vectors in atomic units.
+
+    Parameters
+    ----------
+    ref_data : RefCalcParams
+        Supplies energies, v0r and v0i (Hartree), one value per energy.
+    theta, phi : float
+        Polar and azimuthal angle of incidence in radians.
+    trar : array, shape (2, 2)
+        Reciprocal unit cell.
+    beam_indices : array, shape (n_beams, 2)
+        (h, k) of the beams.
+
+    Returns
+    -------
+    in_k_vacuum, in_k_perp_vacuum : array, shape (n_energies,)
+        Incident wave number and its surface-normal component in vacuum.
+    out_k_perp, out_k_perp_vacuum : array, shape (n_energies, n_beams)
+        Surface-normal component of the outgoing wave vectors inside the
+        crystal and in vacuum.
+    """
     e_kin = ref_data.energies
     v_real = ref_data.v0r
     v_imag = ref_data.v0i
