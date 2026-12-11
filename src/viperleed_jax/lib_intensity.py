@@ -2,7 +2,7 @@
 
 __authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@PaulHai7)')
 __created__ = '2024-02-22'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 from functools import partial
@@ -35,12 +35,10 @@ def _wave_vectors(ref_data, theta, phi, trar, beam_indices):
     in_k_perp_vacuum = jnp.sqrt(in_k_perp_vacuum)
 
     # outgoing wave vector components
-    in_k_par_components = jnp.stack(
-        (in_k_par_2, in_k_par_3)
-    )  # shape =(n_en, 2)
-    in_k_par_components = jnp.outer(
-        in_k_par_components, jnp.ones(shape=(n_beams,))
-    ).reshape((n_energies, 2, n_beams))  # shape =(n_en ,2 ,n_beams)
+    in_k_par_components = jnp.broadcast_to(
+        jnp.stack((in_k_par_2, in_k_par_3), axis=1)[:, :, None],
+        (n_energies, 2, n_beams),
+    )  # shape =(n_en ,2 ,n_beams)
     out_wave_vec = jnp.dot(beam_indices, trar)  # shape =(n_beams, 2)
     out_wave_vec = jnp.outer(
         jnp.ones_like(e_kin), out_wave_vec.transpose()
