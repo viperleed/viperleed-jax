@@ -2,7 +2,7 @@
 
 __authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
 __created__ = '2024-05-03'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import copy
@@ -40,7 +40,11 @@ from viperleed_jax.lib.derived_quantities.onset_height_change import (
 from viperleed_jax.lib.derived_quantities.propagtor import Propagators
 from viperleed_jax.lib.derived_quantities.t_matrix import TMatrix
 from viperleed_jax.lib.tensor_leed.t_matrix import vib_dependent_tmatrix
-from viperleed_jax.lib_intensity import intensity_prefactors, sum_intensity
+from viperleed_jax.lib_intensity import (
+    compute_wave_vectors,
+    intensity_prefactors,
+    sum_intensity,
+)
 from viperleed.calc.lib.rfactor.pendry import r_pendry
 from viperleed.calc.lib.rfactor.selection import select_rfactor_by_name
 from viperleed.calc.lib.rfactor.utils import average_beam_array
@@ -448,49 +452,13 @@ class TensorLEEDCalculator:
         )
 
     def _eval_wave_vectors(self):
-        e_kin = self.energies
-        v_real = self.ref_calc_params.v0r
-        v_imag = self.ref_calc_params.v0i
-        n_energies = e_kin.shape[0]
-        n_beams = self.beam_indices.shape[0]
-        # incident wave vector
-        in_k_vacuum = jnp.sqrt(jnp.maximum(0, 2 * (e_kin - v_real)))
-        in_k_par = in_k_vacuum * jnp.sin(self.theta)  # parallel component
-        in_k_par_2 = in_k_par * jnp.cos(self.phi)  # shape =( n_energy )
-        in_k_par_3 = in_k_par * jnp.sin(self.phi)  # shape =( n_energy )
-        in_k_perp_vacuum = (
-            2 * e_kin - in_k_par_2**2 - in_k_par_3**2 - 2 * 1j * v_imag
+        return compute_wave_vectors(
+            self.ref_calc_params,
+            self.theta,
+            self.phi,
+            self.reciprocal_unit_cell,
+            self.beam_indices,
         )
-        in_k_perp_vacuum = jnp.sqrt(in_k_perp_vacuum)
-
-        # outgoing wave vector components
-        in_k_par_components = jnp.stack(
-            (in_k_par_2, in_k_par_3)
-        )  # shape =(n_en, 2)
-        in_k_par_components = jnp.outer(
-            in_k_par_components, jnp.ones(shape=(n_beams,))
-        ).reshape((n_energies, 2, n_beams))  # shape =(n_en ,2 ,n_beams)
-        out_wave_vec = jnp.dot(
-            self.beam_indices, self.reciprocal_unit_cell
-        )  # shape =(n_beams, 2)
-        out_wave_vec = jnp.outer(
-            jnp.ones_like(e_kin), out_wave_vec.transpose()
-        ).reshape((n_energies, 2, n_beams))  # shape =(n_en , n_beams)
-        out_k_par_components = in_k_par_components + out_wave_vec
-
-        # out k vector
-        out_k_perp_vacuum = (
-            2 * jnp.outer(e_kin - v_real, jnp.ones(shape=(n_beams,)))
-            - out_k_par_components[:, 0, :] ** 2
-            - out_k_par_components[:, 1, :] ** 2
-        ).astype(dtype='complex64')
-        out_k_perp = jnp.sqrt(
-            out_k_perp_vacuum
-            + 2 * jnp.outer(v_real - 1j * v_imag, jnp.ones(shape=(n_beams,)))
-        )
-        out_k_perp_vacuum = jnp.sqrt(out_k_perp_vacuum)
-
-        return in_k_vacuum, in_k_perp_vacuum, out_k_perp, out_k_perp_vacuum
 
     def expand_params(self, free_params):
         _free_params = np.asarray(free_params)

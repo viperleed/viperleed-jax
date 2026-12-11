@@ -2,7 +2,7 @@
 
 __authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@PaulHai7)')
 __created__ = '2024-02-22'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 from functools import partial
@@ -18,7 +18,28 @@ def sum_intensity(prefactors, reference_amplitudes, delta_amplitudes):
     return prefactors * abs(reference_amplitudes + delta_amplitudes) ** 2
 
 
-def _wave_vectors(ref_data, theta, phi, trar, beam_indices):
+def compute_wave_vectors(ref_data, theta, phi, trar, beam_indices):
+    """Return incident and outgoing wave vectors in atomic units.
+
+    Parameters
+    ----------
+    ref_data : RefCalcParams
+        Supplies energies, v0r and v0i (Hartree), one value per energy.
+    theta, phi : float
+        Polar and azimuthal angle of incidence in radians.
+    trar : array, shape (2, 2)
+        Reciprocal unit cell.
+    beam_indices : array, shape (n_beams, 2)
+        (h, k) of the beams.
+
+    Returns
+    -------
+    in_k_vacuum, in_k_perp_vacuum : array, shape (n_energies,)
+        Incident wave number and its surface-normal component in vacuum.
+    out_k_perp, out_k_perp_vacuum : array, shape (n_energies, n_beams)
+        Surface-normal component of the outgoing wave vectors inside the
+        crystal and in vacuum.
+    """
     e_kin = ref_data.energies
     v_real = ref_data.v0r
     v_imag = ref_data.v0i
@@ -35,12 +56,10 @@ def _wave_vectors(ref_data, theta, phi, trar, beam_indices):
     in_k_perp_vacuum = jnp.sqrt(in_k_perp_vacuum)
 
     # outgoing wave vector components
-    in_k_par_components = jnp.stack(
-        (in_k_par_2, in_k_par_3)
-    )  # shape =(n_en, 2)
-    in_k_par_components = jnp.outer(
-        in_k_par_components, jnp.ones(shape=(n_beams,))
-    ).reshape((n_energies, 2, n_beams))  # shape =(n_en ,2 ,n_beams)
+    in_k_par_components = jnp.broadcast_to(
+        jnp.stack((in_k_par_2, in_k_par_3), axis=1)[:, :, None],
+        (n_energies, 2, n_beams),
+    )  # shape =(n_en ,2 ,n_beams)
     out_wave_vec = jnp.dot(beam_indices, trar)  # shape =(n_beams, 2)
     out_wave_vec = jnp.outer(
         jnp.ones_like(e_kin), out_wave_vec.transpose()
