@@ -19,7 +19,8 @@ import multiprocessing as mp
 from importlib.util import find_spec
 from pathlib import Path
 
-from viperleed.calc.backends import BackendCheckError, SearchBackend
+from viperleed.calc.backends.base import SearchBackend
+from viperleed.calc.backends.errors import BackendCheckError
 from viperleed.calc.lib.leedbase import getMaxTensorIndex
 
 from viperleed_jax.plugin.parameters import PLUGIN_NAME

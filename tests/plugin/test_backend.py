@@ -8,7 +8,7 @@ from importlib import import_module
 from pathlib import Path
 
 import pytest
-from viperleed.calc.backends import BackendCheckError
+from viperleed.calc.backends.errors import BackendCheckError
 from viperleed.calc.classes.rparams.rparams import Rparams
 from viperleed.calc.lib import dynamic_numerical_lib as dnl
 from viperleed.calc.sections.run_sections import section_loop
