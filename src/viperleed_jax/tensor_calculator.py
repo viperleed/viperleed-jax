@@ -178,8 +178,8 @@ class TensorLEEDCalculator:
         self.unit_cell = slab.ab_cell.copy() / BOHR
 
         # theta and phi (in radians)
-        self.theta = jnp.deg2rad(rparams.THETA)
-        self.phi = jnp.deg2rad(rparams.PHI)
+        self.theta = jnp.deg2rad(rparams.BEAM_INCIDENCE.theta)
+        self.phi = jnp.deg2rad(rparams.BEAM_INCIDENCE.phi)
 
         # set l_max
         self.max_l_max = ref_calc_params.max_lmax
