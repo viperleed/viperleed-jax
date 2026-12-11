@@ -1,7 +1,11 @@
 """Tests for reference intensities at oblique incidence.
 
 The data in test_data/Ag_100_oblique stem from a TensErLEED reference
-calculation for Ag(100) at THETA 12, PHI 30 (see the README there).
+calculation (viperleed calc, tensors kept) for Ag(100) at THETA 12, PHI 30.
+Its Tensors_001.zip was read with setup_tl_calculator; the calculator's
+reference amplitudes, energies, inner potentials, beams and reciprocal unit
+cell were stored in the npz together with OUT/THEOBEAMS.csv (see the README
+there).
 """
 
 __authors__ = ('Florian Kraushofer (@fkraushofer)',)
@@ -23,7 +27,7 @@ _DATA_FILE = (
     / 'Ag_100_oblique'
     / 'ag100_theta12_phi30.npz'
 )
-_MAX_REL_DEVIATION = 2e-3  # 2e-4 observed; 1.4 before the k_par fix
+_MAX_REL_DEVIATION = 2e-3  # 2e-4 observed
 _BEAMS_AND_EMERGENCE_ENERGY = (
     ((2, 2), 228),
     ((3, 0), 246),
@@ -40,8 +44,9 @@ def fixture_data():
 
 @pytest.fixture(name='calculator', scope='module')
 def fixture_calculator(data):
-    """Return a calculator that has only the data needed for I(x0)."""
-    n_energies, n_beams = data['ref_amps'].shape
+    """Return a calculator that has only the data for reference intensities."""
+    _, n_beams = data['ref_amps'].shape
+    # Bypass __init__: it needs a tensor file, which is too large to commit
     calc = TensorLEEDCalculator.__new__(TensorLEEDCalculator)
     calc.ref_calc_params = RefCalcParams(
         energies=data['energies'],
@@ -91,7 +96,7 @@ def test_intensity_matches_theobeams(data, intensity):
         assert relative <= _MAX_REL_DEVIATION, f'beam {hk}: {relative:.4f}'
 
 
-@pytest.mark.parametrize('beam, energy', _BEAMS_AND_EMERGENCE_ENERGY)
+@pytest.mark.parametrize(('beam', 'energy'), _BEAMS_AND_EMERGENCE_ENERGY)
 def test_beam_emergence_energy(data, intensity, beam, energy):
     """Check the energy at which a beam first emerges from the surface."""
     i_beam = [tuple(hk) for hk in data['beam_indices']].index(beam)
