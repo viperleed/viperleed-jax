@@ -47,7 +47,7 @@ class JaxSearch(SearchBackend):
     viperleed does not run superpos and the R factor (sections 31 and
     12) after it. As superpos is not implemented on its own, sections
     31 and 12 cannot be requested without a search before them.
-    viperleed-jax has no error calculation: the built-in one cannot
+    viperleed-jax has no error calculation: the core one cannot
     follow a jax search in the same run (see check).
     Each call to run optimizes the block of DISPLACEMENTS selected by
     viperleed, which moves on to the next blocks and repeats loops, as
@@ -148,7 +148,7 @@ class JaxSearch(SearchBackend):
     def _check_no_errorcalc_after_search(self, rpars):
         """Raise BackendCheckError if section 5 follows a search in RUN.
 
-        The built-in error calculation of viperleed calculates its own
+        The core error calculation of viperleed calculates its own
         TensErLEED delta amplitudes and superpos, independently of the
         search backend. However, it calculates R factors at the fixed
         inner-potential shift rpars.best_v0r, which must lie on the

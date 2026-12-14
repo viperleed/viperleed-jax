@@ -53,13 +53,13 @@ class TestDiscovery:
         for param in JaxParameters.parameters:
             assert declared[param] == 'jax'
 
-    def test_no_third_party(self):
-        """Check that the plugin is not found with plugins disabled."""
-        plugins_api.set_third_party_enabled(False)
+    def test_no_external_plugins(self):
+        """Check that the plugin is not found with --no-plugins."""
+        plugins_api.set_external_plugins_enabled(False)
         try:
             assert 'jax' not in registry.available_backends('search')
         finally:
-            plugins_api.set_third_party_enabled(True)
+            plugins_api.set_external_plugins_enabled(True)
 
 
 _CHECK_NO_JAX = """\
