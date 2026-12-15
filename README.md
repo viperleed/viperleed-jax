@@ -11,7 +11,7 @@ can be found at <https://www.viperleed.org>.
 
 ## Installation and use
 Install `viperleed-jax` in the same Python environment as `viperleed`
-(version 0.15.0 or later), e.g., with `python -m pip install viperleed-jax`.
+(version 0.16.0 or later), e.g., with `python -m pip install viperleed-jax`.
 `viperleed` finds it automatically: `viperleed-jax` registers itself as a
 plugin via entry points (group `viperleed.plugins`). Plugins can be disabled
 with the `--no-plugins` command-line option of `viperleed`.
