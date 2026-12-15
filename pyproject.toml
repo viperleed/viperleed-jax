@@ -123,6 +123,8 @@ namespaces = false
     target-version = 'py37'
     line-length = 80
     indent-width = 4
+    # The documentation is built with a recent Python (see doc/requirements.txt)
+    per-file-target-version = {'doc/*' = 'py311'}
 
 
     [tool.ruff.lint]
@@ -151,6 +153,8 @@ namespaces = false
         'PLR2004',  # allow magic value comparison in tests
         'SLF001',   # allow checking private members
     ]
+    # The Sphinx configuration is not part of a package
+    'doc/conf.py' = ['INP001']
 
     [tool.ruff.lint.pydocstyle]
     # Numpy style docstrings

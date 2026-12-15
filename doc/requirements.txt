@@ -1,0 +1,5 @@
+# Python packages needed to build the viperleed-jax documentation.
+# Requires Python >= 3.11 (conf.py reads the version via tomllib).
+# viperleed-jax itself (and JAX) is not needed for building.
+sphinx>=8.1  # For %Y in copyright
+sphinx-rtd-theme>=2.0
