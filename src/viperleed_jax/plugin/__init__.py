@@ -7,7 +7,7 @@ for plugins: importing them must be cheap. JAX is imported only when
 the backend actually runs.
 
 Its modules are:
-- backend: JaxSearch, the search backend (BACKEND search = jax).
+- backend: JaxSearch, the search backend (BACKEND search = viperleed-jax).
 - parameters: JaxParameters, i.e., VLJ_ALGO, VLJ_BATCH, and VLJ_CONFIG.
 - search: the structure search run by JaxSearch.
 """

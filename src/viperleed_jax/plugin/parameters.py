@@ -2,8 +2,9 @@
 
 Defines JaxParameters, the parameters that viperleed-jax adds to the
 PARAMETERS file of viperleed.calc: VLJ_ALGO, VLJ_BATCH, and VLJ_CONFIG.
-They are used only if the jax search backend is selected (via BACKEND
-search = jax). Their values are stored in rpars.backend_settings['jax'].
+They are used only if the viperleed-jax search backend is selected (via
+BACKEND search = viperleed-jax). Their values are stored in
+rpars.backend_settings['viperleed-jax'].
 """
 
 __authors__ = (
@@ -52,7 +53,7 @@ DEFAULTS = {
 
 # The name of the plugin, i.e., of the search backend and of the key
 # of its settings in Rparams.backend_settings
-PLUGIN_NAME = 'jax'
+PLUGIN_NAME = 'viperleed-jax'
 
 # How many algorithms can be chained in one optimization
 MAX_ALGORITHMS = 2
@@ -75,7 +76,7 @@ def get_settings(rpars):
     -------
     settings : dict
         The values of the parameters of viperleed-jax, keyed by
-        their name. It is rpars.backend_settings['jax'].
+        their name. It is rpars.backend_settings['viperleed-jax'].
     """
     return JaxParameters(rpars).settings
 

@@ -115,7 +115,7 @@ class TestCheck:
 class TestRunInterpretation:
     """Tests for the sections in RUN when the jax search is selected."""
 
-    _select_jax = 'BACKEND search = jax'
+    _select_jax = 'BACKEND search = viperleed-jax'
 
     def test_default_run(self, read_parameters):
         """Check that the default RUN has no delta amplitudes."""
@@ -184,7 +184,7 @@ class TestSectionLoop:
             rpars = Rparams()
             rpars.HALTING = 3  # Don't halt
             rpars.fileLoaded['EXPBEAMS'] = True
-            rpars.BACKEND['search'] = 'jax'
+            rpars.BACKEND['search'] = 'viperleed-jax'
             rpars.RUN = list(sections)
             rpars.disp_blocks = [('', f'block {i}') for i in range(n_blocks)]
             rpars.disp_loops = list(loops)
@@ -259,7 +259,7 @@ class TestSectionLoop:
 
 def test_attributes():
     """Check the class attributes of JaxSearch."""
-    assert JaxSearch.name == 'jax'
+    assert JaxSearch.name == 'viperleed-jax'
     assert JaxSearch.includes_superpos_and_rfactor
     assert not JaxSearch.requires_deltas
     assert not JaxSearch.supports_domains

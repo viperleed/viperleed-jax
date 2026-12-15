@@ -22,7 +22,7 @@ from viperleed_jax.plugin.parameters import (
     get_settings,
 )
 
-_SELECT_JAX = 'BACKEND search = jax'
+_SELECT_JAX = 'BACKEND search = viperleed-jax'
 
 
 class TestGetSettings:
@@ -33,7 +33,7 @@ class TestGetSettings:
         rpars = Rparams()
         settings = get_settings(rpars)
         assert settings == DEFAULTS
-        assert rpars.backend_settings['jax'] is settings
+        assert rpars.backend_settings['viperleed-jax'] is settings
 
     def test_defaults_not_shared(self):
         """Check that changing settings does not change the defaults."""
@@ -58,7 +58,7 @@ class TestInterpret:
     def test_algorithms(self, read_parameters):
         """Check assignment of the algorithms of VLJ_ALGO."""
         rpars = read_parameters(_SELECT_JAX, 'VLJ_ALGO = cmaes, BFGS')
-        algo = rpars.backend_settings['jax']['VLJ_ALGO']
+        algo = rpars.backend_settings['viperleed-jax']['VLJ_ALGO']
         assert algo['algorithms'] == ['CMAES', 'BFGS']
         assert algo['CMAES'] == DEFAULTS['VLJ_ALGO']['CMAES']
 
@@ -68,7 +68,7 @@ class TestInterpret:
                                 'VLJ_ALGO = SLSQP',
                                 'VLJ_ALGO CMAES = pop 20, gens 50, tol 1e-2',
                                 'VLJ_ALGO SLSQP = grad false')
-        algo = rpars.backend_settings['jax']['VLJ_ALGO']
+        algo = rpars.backend_settings['viperleed-jax']['VLJ_ALGO']
         assert algo['algorithms'] == ['SLSQP']
         assert algo['CMAES'] == {'convergence_gens': 5, 'ftol': 1e-2,
                                  'max_gens': 50, 'pop': 20}
@@ -77,7 +77,7 @@ class TestInterpret:
     def test_alias(self, read_parameters):
         """Check that VLJ_ALGORITHM is an alias of VLJ_ALGO."""
         rpars = read_parameters(_SELECT_JAX, 'VLJ_ALGORITHM = BFGS')
-        settings = rpars.backend_settings['jax']
+        settings = rpars.backend_settings['viperleed-jax']
         assert settings['VLJ_ALGO']['algorithms'] == ['BFGS']
 
     def test_batch(self, read_parameters):
@@ -85,7 +85,7 @@ class TestInterpret:
         rpars = read_parameters(_SELECT_JAX,
                                 'VLJ_BATCH = energies 4',
                                 'VLJ_BATCH = a 2')
-        batch = rpars.backend_settings['jax']['VLJ_BATCH']
+        batch = rpars.backend_settings['viperleed-jax']['VLJ_BATCH']
         assert batch == {'atoms': 2, 'energies': 4}
 
     def test_config(self, read_parameters):
@@ -95,7 +95,7 @@ class TestInterpret:
             'VLJ_CONFIG = precondition false, recalc true, lmax 4',
             'VLJ_CONFIG = preopt False, occ project',
             )
-        config = rpars.backend_settings['jax']['VLJ_CONFIG']
+        config = rpars.backend_settings['viperleed-jax']['VLJ_CONFIG']
         assert config == {
             'occ_norm': 'project',
             'precondition': False,
@@ -108,7 +108,7 @@ class TestInterpret:
     def test_defaults_when_not_given(self, read_parameters):
         """Check that defaults are set if the plugin is selected."""
         rpars = read_parameters(_SELECT_JAX)
-        assert rpars.backend_settings['jax'] == DEFAULTS
+        assert rpars.backend_settings['viperleed-jax'] == DEFAULTS
 
     @pytest.mark.parametrize('algo', ('SLSQP', 'BFGS'))
     def test_grad_damping_deprecated(self, algo, read_parameters, caplog):
@@ -123,7 +123,7 @@ class TestInterpret:
         """Check that parameters are ignored without the jax backend."""
         with caplog.at_level(logging.WARNING):
             rpars = read_parameters('VLJ_BATCH = energies 4')
-        assert 'jax' not in rpars.backend_settings
+        assert 'viperleed-jax' not in rpars.backend_settings
         assert 'VLJ_BATCH is ignored' in caplog.text
 
     _invalid = {
@@ -155,5 +155,5 @@ class TestInterpret:
 
 def test_declarations():
     """Check the declarations of JaxParameters."""
-    assert JaxParameters.name == 'jax'
+    assert JaxParameters.name == 'viperleed-jax'
     assert set(JaxParameters.defaults) == set(JaxParameters.parameters)

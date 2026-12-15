@@ -29,8 +29,8 @@ class TestDiscovery:
     """Tests for the discovery of the entry points by viperleed."""
 
     _keys = {
-        'calc.backend.search.jax': JaxSearch,
-        'calc.parameters.jax': JaxParameters,
+        'calc.backend.search.viperleed-jax': JaxSearch,
+        'calc.parameters.viperleed-jax': JaxParameters,
     }
 
     @pytest.mark.parametrize('key,cls', _keys.items(), ids=_keys)
@@ -44,20 +44,21 @@ class TestDiscovery:
                                        'viperleed_jax'))
     def test_backend_alias(self, alias):
         """Check that the search backend is found by name or alias."""
-        assert registry.resolve_backend_name('search', alias) == 'jax'
-        assert registry.get_backend_class('search', 'jax') is JaxSearch
+        name = registry.resolve_backend_name('search', alias)
+        assert name == 'viperleed-jax'
+        assert registry.get_backend_class('search', name) is JaxSearch
 
     def test_parameters_declared(self):
         """Check that viperleed knows the parameters of the plugin."""
         declared = get_declared_parameters()
         for param in JaxParameters.parameters:
-            assert declared[param] == 'jax'
+            assert declared[param] == 'viperleed-jax'
 
     def test_no_external_plugins(self):
         """Check that the plugin is not found with --no-plugins."""
         plugins_api.set_external_plugins_enabled(False)
         try:
-            assert 'jax' not in registry.available_backends('search')
+            assert 'viperleed-jax' not in registry.available_backends('search')
         finally:
             plugins_api.set_external_plugins_enabled(True)
 

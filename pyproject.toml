@@ -50,8 +50,8 @@ cuda12 = [
 ]
 
 [project.entry-points.'viperleed.plugins']
-'calc.backend.search.jax' = 'viperleed_jax.plugin.backend:JaxSearch'
-'calc.parameters.jax' = 'viperleed_jax.plugin.parameters:JaxParameters'
+'calc.backend.search.viperleed-jax' = 'viperleed_jax.plugin.backend:JaxSearch'
+'calc.parameters.viperleed-jax' = 'viperleed_jax.plugin.parameters:JaxParameters'
 
 [tool.setuptools.packages.find]
 where = ["src"]

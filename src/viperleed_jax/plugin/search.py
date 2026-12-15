@@ -146,8 +146,8 @@ def _get_current_search_block(displacements, rpars):
               if isinstance(b, SearchBlock)]
     n_core_blocks = len(rpars.disp_blocks)
     if len(blocks) != n_core_blocks:
-        msg = (f'The jax search found {len(blocks)} search block(s) in '
-               f'{DISPLACEMENTS_FILE}, but viperleed.calc found '
+        msg = (f'The viperleed-jax search found {len(blocks)} search '
+               f'block(s) in {DISPLACEMENTS_FILE}, but viperleed.calc found '
                f'{n_core_blocks}. This happens, e.g., with a bare xy or ab '
                'direction, which viperleed.calc splits into two blocks: '
                'give each direction explicitly (e.g., xy[1 0] and xy[0 1], '

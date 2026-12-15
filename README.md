@@ -19,11 +19,11 @@ with the `--no-plugins` command-line option of `viperleed`.
 `viperleed-jax` provides a search backend for `viperleed.calc`. Select it in
 the `PARAMETERS` file with
 ```
-BACKEND search = jax    ! also: viperleed-jax, vlj
+BACKEND search = viperleed-jax    ! also: jax, vlj
 ```
 All other steps (e.g., the reference calculation, which produces the tensors
 that `viperleed-jax` needs) still use their usual backends (TensErLEED by
-default). With the `jax` search backend:
+default). With the `viperleed-jax` search backend:
 - No delta amplitudes are needed: amplitude changes are computed on the fly
   from the tensors. Ranges in `RUN` (e.g., `RUN = 1-3`) and the default `RUN`
   skip the `DELTA-AMPLITUDES` section (2); if you list section 2 explicitly,
@@ -32,7 +32,7 @@ default). With the `jax` search backend:
   does not run superpos and the *R* factor (sections 31 and 12) after it.
   These sections cannot be requested on their own (e.g., `RUN = 31`).
 - `viperleed-jax` has no error calculation. The core one (section 5)
-  cannot follow a `jax` search in the same run, as it needs the inner
+  cannot follow a `viperleed-jax` search in the same run, as it needs the inner
   potential shift from a TensErLEED *R* factor: run it separately, with
   `RUN = 5`.
 - As for the TensErLEED search, `viperleed` runs the search once for each
@@ -55,8 +55,8 @@ default). With the `jax` search backend:
 
 ### Parameters
 The following parameters can be added to the `PARAMETERS` file. They are used
-only if the `jax` search backend is selected (otherwise they are ignored with
-a warning). Each of them may be given on several lines.
+only if the `viperleed-jax` search backend is selected (otherwise they are
+ignored with a warning). Each of them may be given on several lines.
 
 - `VLJ_ALGO` (alias `VLJ_ALGORITHM`): the optimization algorithm(s), one or
   two of `CMAES`, `SLSQP`, and `BFGS`. With two, the second one starts from
@@ -101,7 +101,7 @@ a warning). Each of them may be given on several lines.
   VLJ_CONFIG = precondition False, recalc_ref_t_matrices True
   ```
 
-The values are stored in `rpars.backend_settings['jax']` (see
+The values are stored in `rpars.backend_settings['viperleed-jax']` (see
 `viperleed_jax.plugin.parameters.get_settings`).
 
 ## GPU support

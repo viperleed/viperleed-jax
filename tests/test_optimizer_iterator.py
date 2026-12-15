@@ -22,7 +22,7 @@ def test_bfgs(grad):
         'VLJ_ALGO': {'algorithms': ['BFGS'], 'BFGS': {'grad': grad}},
         'VLJ_CONFIG': {'precondition': False},
         }
-    rpars = SimpleNamespace(backend_settings={'jax': settings})
+    rpars = SimpleNamespace(backend_settings={'viperleed-jax': settings})
     calculator = MagicMock()          # with a quadratic R
     calculator.n_free_parameters = len(_TARGET)
     calculator.parameter_space.get_parameter_names.return_value = ['a', 'b']

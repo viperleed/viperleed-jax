@@ -1,8 +1,9 @@
 """Module backend of viperleed_jax.plugin.
 
 Defines JaxSearch, the search backend of viperleed.calc provided by
-viperleed-jax. Select it with BACKEND search = jax in PARAMETERS. It
-is registered as entry point 'calc.backend.search.jax' in group
+viperleed-jax. Select it with BACKEND search = viperleed-jax (or one of
+its alternative names jax, viperleed_jax, vlj) in PARAMETERS. It is
+registered as entry point 'calc.backend.search.viperleed-jax' in group
 'viperleed.plugins'. Importing this module does not import JAX.
 """
 
@@ -55,7 +56,7 @@ class JaxSearch(SearchBackend):
     VLJ_ALGO, VLJ_BATCH, and VLJ_CONFIG.
     """
 
-    aliases = ('viperleed-jax', 'viperleed_jax', 'vlj')
+    aliases = ('jax', 'viperleed_jax', 'vlj')
     includes_superpos_and_rfactor = True
     name = PLUGIN_NAME
     requires_deltas = False
@@ -141,8 +142,8 @@ class JaxSearch(SearchBackend):
         try:
             read_displacements(DISPLACEMENTS_FILE)
         except Exception as exc:  # Any problem with the file
-            msg = (f'Cannot read {DISPLACEMENTS_FILE} for the jax search '
-                   f'backend: {exc}')
+            msg = (f'Cannot read {DISPLACEMENTS_FILE} for the {self.name} '
+                   f'search backend: {exc}')
             raise BackendCheckError(msg) from exc
 
     def _check_no_errorcalc_after_search(self, rpars):
@@ -166,9 +167,10 @@ class JaxSearch(SearchBackend):
         msg = (f'The error calculation (section {_ERRORCALC_SECTION}) '
                f'cannot run after a {self.name} search in the same '
                'calculation: it needs the inner-potential shift from a '
-               'TensErLEED R factor, while the jax search optimizes it '
-               'continuously. Run the error calculation separately, with '
-               f'RUN = {_ERRORCALC_SECTION}, after the search.')
+               f'TensErLEED R factor, while the {self.name} search '
+               'optimizes it continuously. Run the error calculation '
+               f'separately, with RUN = {_ERRORCALC_SECTION}, after the '
+               'search.')
         raise BackendCheckError(msg)
 
     def _check_tensors(self, rpars):
@@ -193,9 +195,10 @@ class JaxSearch(SearchBackend):
         if method == 'spawn':
             return
         _LOGGER.warning(
-            'The jax search backend expects the multiprocessing start method '
-            f'to be "spawn", but it is {method!r}. This may raise several '
-            'warnings and lead to unexpected behavior. Consider setting the '
-            'start method to "spawn" before running viperleed.calc.'
+            f'The {PLUGIN_NAME} search backend expects the multiprocessing '
+            f'start method to be "spawn", but it is {method!r}. This may '
+            'raise several warnings and lead to unexpected behavior. '
+            'Consider setting the start method to "spawn" before running '
+            'viperleed.calc.'
             )
         rpars.setHaltingLevel(1)
