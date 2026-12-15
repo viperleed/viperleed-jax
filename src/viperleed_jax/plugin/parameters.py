@@ -17,7 +17,6 @@ __license__ = 'GPLv3+'
 
 import logging
 
-from viperleed.calc.files.parameters import PluginParameters
 from viperleed.calc.files.parameters.errors import (
     ParameterHasNoValueError,
     ParameterNumberOfInputsError,
@@ -25,6 +24,7 @@ from viperleed.calc.files.parameters.errors import (
     ParameterUnknownFlagError,
     ParameterValueError,
 )
+from viperleed.calc.files.parameters.plugin_parameters import PluginParameters
 
 # The default values of the parameters. VLJ_ALGO holds both the
 # algorithms to be used ('algorithms') and the settings of each one.
