@@ -142,7 +142,7 @@ class JaxSearch(SearchBackend):
         try:
             read_displacements(DISPLACEMENTS_FILE)
         except Exception as exc:  # Any problem with the file
-            msg = (f'Cannot read {DISPLACEMENTS_FILE} for the {self.name} '
+            msg = (f'Cannot read {DISPLACEMENTS_FILE} for the {PLUGIN_NAME} '
                    f'search backend: {exc}')
             raise BackendCheckError(msg) from exc
 
