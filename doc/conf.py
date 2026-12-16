@@ -35,6 +35,7 @@ release = _PROJECT_METADATA['version']
 extensions = [
     'sphinx_rtd_theme',  # HTML theme
     'sphinx.ext.intersphinx',  # For linking to other docs
+    'sphinxcontrib.bibtex',  # To use .bib files for bibliography
 ]
 
 source_suffix = '.rst'
@@ -49,6 +50,11 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 intersphinx_mapping = {
     'viperleed': ('https://www.viperleed.org/stable/', None),
 }
+
+# Same style of citations as in the main ViPErLEED documentation
+bibtex_bibfiles = ['references.bib']
+bibtex_default_style = 'unsrt'  # use numbers
+bibtex_reference_style = 'label'  # use numbers in text too
 
 
 # -- Options for HTML output --------------------------------------------------

@@ -32,6 +32,9 @@ in the :doc:`ViPErLEED documentation<viperleed:index>`.
    :maxdepth: 2
 
    content/installation
+   content/parameters/vlj_algo
+   content/parameters/vlj_batch
+   content/parameters/vlj_config
 
 .. toctree::
    :caption: API
@@ -40,3 +43,5 @@ in the :doc:`ViPErLEED documentation<viperleed:index>`.
 .. toctree::
    :caption: About
    :maxdepth: 2
+
+   content/citing

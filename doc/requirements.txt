@@ -3,3 +3,4 @@
 # viperleed-jax itself (and JAX) is not needed for building.
 sphinx>=8.1  # For %Y in copyright
 sphinx-rtd-theme>=2.0
+sphinxcontrib-bibtex>=2.6
