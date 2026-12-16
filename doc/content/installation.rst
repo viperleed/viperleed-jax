@@ -56,7 +56,8 @@ installation by loading the parts that the search uses:
 
    python -c "import viperleed_jax.from_objects, viperleed_jax.optimization.iterator"
 
-This should finish without an error.
+This should finish without an error. If your computer has an NVIDIA GPU, JAX may
+show a message that it uses the CPU instead. See :ref:`gpu_support`.
 
 .. note::
    The order is important. If ViPErLEED is not installed yet, installing
