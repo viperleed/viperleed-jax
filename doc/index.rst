@@ -45,3 +45,4 @@ in the :doc:`ViPErLEED documentation<viperleed:index>`.
    :maxdepth: 2
 
    content/citing
+   content/changelog
