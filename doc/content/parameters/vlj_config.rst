@@ -76,18 +76,13 @@ The available settings are:
    The *R* factor is very sensitive to :math:`V_{0\mathrm{r}}`. This setting
    can thus help to find a better starting point.
 
-   Without this step, the optimization starts from the best shift found
-   by the *R*-factor calculation that follows the reference calculation. If
-   there was no reference calculation in the same run, the best shift is not
-   known, and the optimization starts without a shift. The *R* factor of the
+   If ``False``, the optimization starts from the best shift of the previous
+   search in the same run or, for the first search, of the *R*-factor
+   calculation that follows the reference calculation. If the run contained
+   neither, the optimization starts without a shift. The *R* factor of the
    starting structure may then be much too high.
 
    **Default**: ``True``. Alternative name: ``preopt``.
-
-   .. warning::
-      At the moment, this setting cannot be changed. ``viperleed.calc`` stops
-      with a ``TypeError`` if ``preoptimize_v0r`` is given in
-      :ref:`PARAMETERS<viperleed:parameters>`, with any value.
 
 -  ``occ_norm``: Has no effect. It used to select how the occupations of the
    elements on one site are limited to a total of 1. The values ``mirror`` and
