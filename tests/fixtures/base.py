@@ -10,8 +10,18 @@ if not LARGE_FILE_PATH.exists():
 
 
 class ComparisonTensErLEEDDeltaAmps(Iterable):
-    def __init__(self, reference_data, compare_abs):
-        self.parameters = reference_data['parameters']
+    """Delta amplitudes from TensErLEED and the parameters they belong to.
+
+    z_parameters are the indices of the parameters for ranges along z. The
+    files were recorded when an increasing z parameter still moved atoms into
+    the bulk, against the direction in DISPLACEMENTS: mirror these parameters.
+    The displacements in the files are in LEED coordinates and stay the same.
+    """
+
+    def __init__(self, reference_data, compare_abs, z_parameters=()):
+        self.parameters = reference_data['parameters'].copy()
+        for i in z_parameters:
+            self.parameters[:, i] = 1 - self.parameters[:, i]
         self.expected = [
             {
                 'v0r': reference_data['expected_v0r'][i],

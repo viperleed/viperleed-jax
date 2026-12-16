@@ -25,7 +25,11 @@ from viperleed.calc.files.new_displacements.tokens.direction import (
 )
 
 from viperleed_jax.lib.math import EPS
-from viperleed_jax.lib.matrix import closest_to_identity, xyz_matrix_to_zxy
+from viperleed_jax.lib.matrix import (
+    closest_to_identity,
+    xyz_matrix_to_zxy,
+    xyz_vectors_to_zxy,
+)
 from viperleed_jax.transformation_tree.displacement_tree_layers import (
     DisplacementTreeLayers,
 )
@@ -435,8 +439,8 @@ class DisplacementTree(LinearTree):
         for root, primary_leaf in target_roots_primary_leaves.items():
             offset = base_offset
             if direction is not None:
-                vector = cartesian_direction(direction, primary_leaf)
-                offset = vector.vectors_zxy[0] * base_offset
+                vectors = direction_vectors_zxy(direction, primary_leaf)
+                offset = vectors[0] * base_offset
             if root.dof != offset.size:
                 msg = (
                     f'Offset line "{offset_line}" has a size of {offset.size} '
@@ -545,7 +549,8 @@ class DisplacementTree(LinearTree):
         elif user_arr.shape == (link_target.dof, link_target.dof):
             user_trafo = user_arr
             # 3-dimensional linear operations from user input have coordinates
-            # order xyz, transform them to zxy order:
+            # order xyz and z away from the bulk, transform them to zxy order
+            # and z into the bulk:
             if link_target.dof == 3:
                 user_trafo = xyz_matrix_to_zxy(user_trafo)
         else:
@@ -757,16 +762,18 @@ def _map_transformation_from_leaf_to_root(
     return T @ LinearMap(transformation) @ T_dash.pseudo_inverse()
 
 
-def cartesian_direction(direction, leaf):
-    """Return `direction` as a Cartesian token.
+def direction_vectors_zxy(direction, leaf):
+    """Return the vectors that span a user-given `direction`, as rows.
 
+    The vectors are in LEED coordinates, i.e., (z, x, y) with positive z
+    into the bulk. Do not use `direction.vectors_zxy` for this: it only
+    reorders the components and keeps the user's z away from the bulk.
     Fractional directions are converted with the in-plane unit cell of
-    the slab that `leaf`'s atom belongs to; Cartesian ones are returned
-    unchanged.
+    the slab that `leaf`'s atom belongs to.
     """
     if isinstance(direction, FractionalDirectionToken):
-        return direction.to_cartesian(leaf.atom.atom.slab.ab_cell)
-    return direction
+        direction = direction.to_cartesian(leaf.atom.atom.slab.ab_cell)
+    return xyz_vectors_to_zxy(direction.vectors_xyz)
 
 
 def _select_primary_leaf(root, leaves):

@@ -463,6 +463,12 @@ class TensorLEEDCalculator:
         )
 
     def expand_params(self, free_params):
+        """Return V0r shift, displacements, vib. amplitudes and occupations.
+
+        The displacements (in Angstrom, one row per scatterer) are in LEED
+        coordinates: (z, x, y), with positive z into the bulk. This is the
+        opposite sign of z compared to POSCAR and DISPLACEMENTS.
+        """
         _free_params = np.asarray(free_params)
         v0r_params, geo_params, vib_params, occ_params = self.split_free_params(
             _free_params
@@ -704,7 +710,8 @@ class TensorLEEDCalculator:
         # convert to numpy arrays
         v0r = np.array(v0r)
         displacements = np.array(displacements)
-        # convert displacements from zxy to xyz order
+        # convert displacements from zxy to xyz order; the sign of z stays,
+        # as cartpos also has positive z into the bulk
         displacements = displacements[:, [1, 2, 0]]
         vibrations = np.array(vibrations)
         occupations = np.array(occupations)
