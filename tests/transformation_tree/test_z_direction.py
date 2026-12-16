@@ -123,6 +123,20 @@ def test_offset(state, parameter_space, direction, vector):
     assert displacements[2][2] == pytest.approx(0.1 * vector[2], abs=ATOL)
 
 
+@pytest.mark.parametrize('direction', ('x', 'z'))
+def test_offset_and_range(state, parameter_space, direction):
+    """Check that an offset shifts the center of a range."""
+    space = parameter_space(
+        f'= OFFSETS\ngeo Fe 1 {direction} = 0.1\n'
+        f'== SEARCH s\n= GEO_DELTA\nFe 1 {direction} = -0.05 0.2\n'
+    )
+    moved = [
+        _poscar_displacements(state, space, value)[1]['xyz'.index(direction)]
+        for value in (0.0, 1.0)
+    ]
+    assert sorted(moved) == pytest.approx((0.05, 0.3), abs=ATOL)
+
+
 @pytest.mark.parametrize(
     'direction, matrix',
     [

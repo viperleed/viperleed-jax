@@ -601,8 +601,14 @@ class DisplacementTree(LinearTree):
             leaf_zonotope = self._zonotope_from_bounds_line(
                 bounds_line, primary_leaf
             )
+            # Ranges are relative to the offset: leave out the offset node
+            # (always the root), which adds the offset to the result. It
+            # has the same coordinates as its child.
+            range_root = (
+                root.children[0] if isinstance(root, LinearOffsetNode) else root
+            )
             # get the transformation from the primary leaf to the root
-            root_to_leaf_transformer = root.transformer_to_descendent(
+            root_to_leaf_transformer = range_root.transformer_to_descendent(
                 primary_leaf
             )
             leaf_to_root_transformer = root_to_leaf_transformer.pseudo_inverse()

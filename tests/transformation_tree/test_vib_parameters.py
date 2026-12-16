@@ -87,6 +87,19 @@ class TestFe2O3:
             np.eye(1)
         )
 
+    def test_offset_and_range(self, fe2o3_tree):
+        """Check that an offset shifts the center of a range."""
+        fe2o3_tree.apply_offsets(OffsetsLine('vib Fe 1 = 0.02'))
+        fe2o3_tree.apply_bounds_line(VibDeltaLine('Fe 1 = -0.01 0.03'))
+        fe2o3_tree.apply_bounds()
+        fe2o3_tree.apply_implicit_constraints()
+        fe2o3_tree.finalize_tree()
+        changes = [
+            (fe2o3_tree(np.array([value])) - fe2o3_tree.ref_calc_values)[0]
+            for value in (0.0, 1.0)
+        ]
+        assert changes == pytest.approx([0.01, 0.05])
+
     def test_apply_offsets_twice(self, fe2o3_tree):
         fe2o3_tree.apply_offsets(OffsetsLine('vib Fe 1 = 0.1'))
         with pytest.raises(ValueError, match='already defined'):
