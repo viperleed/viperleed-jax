@@ -67,6 +67,15 @@ def safe_norm(vector: jnp.ndarray) -> jnp.ndarray:
     return jnp.sqrt(jnp.sum(vector**2) + (EPS * 1e-2) ** 2)
 
 
+def safe_hypot(x: jnp.ndarray, y: jnp.ndarray) -> jnp.ndarray:
+    """Return jnp.hypot(x, y), with a derivative of zero at (0, 0).
+
+    The derivative of jnp.hypot at (0, 0) is NaN since JAX 0.12.
+    """
+    is_zero = (x == 0.0) & (y == 0.0)
+    return jnp.where(is_zero, 0.0, jnp.hypot(jnp.where(is_zero, 1.0, x), y))
+
+
 def _generate_bessel_functions(l_max):
     """Generate a list of spherical Bessel functions up to order l_max."""
     bessel_functions = []
@@ -121,12 +130,12 @@ def cart_to_polar(c):
     """
     z, x, y = c  # LEED coordinates
 
-    x_y_norm = jnp.hypot(x, y)
+    x_y_norm = safe_hypot(x, y)
     r = jnp.linalg.norm(c)
     theta = 2 * jnp.arctan(
         divide_zero_safe(
             x_y_norm,
-            (jnp.hypot(x_y_norm, z) + z),
+            (safe_hypot(x_y_norm, z) + z),
             (1 / EPS) * (1 - jnp.sign(z)),
         )
     )
