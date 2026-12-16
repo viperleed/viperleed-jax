@@ -69,7 +69,10 @@ The available settings are:
    Alternative names: ``tol``, ``tolerance``.
 
 -  ``convergence_gens``: The number of generations that are considered for the
-   ``ftol`` criterion. A positive integer.
+   ``ftol`` criterion. An integer, 2 or larger. With 1, CMA-ES always stops
+   after the first generation.
+   The result of CMA-ES is the best structure of the last ``convergence_gens``
+   generations. If an earlier generation contained a better one, it is not used.
    Alternative names: ``lookback``, ``lookback_gens``.
 
 
@@ -92,8 +95,7 @@ The available settings are:
    Alternative names: ``use_grad``, ``gradient``.
 
 -  ``grad_damping``: Deprecated, has no effect. It is still accepted, with a
-   warning, and will be removed in a future version. The gradient is never
-   damped, and the setting does not change when SLSQP stops.
+   warning, and will be removed in a future version.
    Alternative name: ``gradient_damping``.
 
 
@@ -106,9 +108,15 @@ SLSQP calculates the gradient once per iteration. BFGS also calculates it at
 each point that it tries on the way. ``viperleed-jax`` uses the implementation
 in `SciPy <https://docs.scipy.org/doc/scipy/reference/optimize.minimize-bfgs.html>`__.
 
+BFGS stops when the *R* factor changes by less than 10\ :sup:`−6` in one
+iteration, with either value of ``grad``.
+
 BFGS does not know about the limits of the parameter ranges and may leave
-them. In this case, the parameters are set to the closest limit before the
-result is used. Prefer SLSQP if the best structure may be close to a limit.
+them. In this case, the log file contains a warning, and the parameters are set
+to the closest limit for the final structure. The *R* factor is not calculated
+again for this structure: the *R* factor in the log file, which is also used to
+choose the best one of two steps, belongs to the values outside of the limits.
+Prefer SLSQP if the best structure may be close to a limit.
 
 **Default**: VLJ_ALGO BFGS = grad True
 
