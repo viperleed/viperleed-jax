@@ -17,8 +17,7 @@ can be found at <https://www.viperleed.org>.
 
 ```console
 python -m pip install "viperleed @ git+https://github.com/viperleed/viperleed.git@viperleed-jax-plugin"
-git clone https://github.com/viperleed/viperleed-jax.git
-python -m pip install -e ./viperleed-jax joblib
+python -m pip install "viperleed-jax @ git+https://github.com/viperleed/viperleed-jax.git"
 ```
 
 See the documentation for details and for GPU support.

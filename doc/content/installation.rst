@@ -29,7 +29,7 @@ Requirements
    released version of ViPErLEED. It needs the ``viperleed-jax-plugin`` branch
    of the `viperleed repository <https://github.com/viperleed/viperleed>`__
    (`pull request #333 <https://github.com/viperleed/viperleed/pull/333>`__).
-   This will change with the first release of ``viperleed-jax`` as a plugin.
+   Later versions will work with a released version of ViPErLEED.
 
 
 Installing for CPU
@@ -43,21 +43,18 @@ it, then install the ViPErLEED branch first:
 
    python -m pip install "viperleed @ git+https://github.com/viperleed/viperleed.git@viperleed-jax-plugin"
 
-Next, go to a folder where you want to keep the source code of
-``viperleed-jax``. Download the code and install it:
+Then install ``viperleed-jax``:
 
 .. code-block:: console
 
-   git clone https://github.com/viperleed/viperleed-jax.git
-   python -m pip install -e ./viperleed-jax joblib
+   python -m pip install "viperleed-jax @ git+https://github.com/viperleed/viperleed-jax.git"
 
-This also installs all the Python packages that are needed. Do not delete the
-``viperleed-jax`` folder: Python loads the code from there. Check the
-installation with
+This also installs all the Python packages that are needed. Check the
+installation by loading the parts that the search uses:
 
 .. code-block:: console
 
-   python -c "import viperleed_jax"
+   python -c "import viperleed_jax.from_objects, viperleed_jax.optimization.iterator"
 
 This should finish without an error.
 
@@ -69,12 +66,6 @@ This should finish without an error.
    .. code-block:: console
 
       python -m pip install --force-reinstall --no-deps "viperleed @ git+https://github.com/viperleed/viperleed.git@viperleed-jax-plugin"
-
-.. note::
-   The option ``-e`` is needed. At the moment, parts of ``viperleed-jax`` are
-   missing if you install it without ``-e``, or directly from the address of the
-   repository. The search also needs the ``joblib`` package, which is not
-   installed automatically yet.
 
 
 .. _gpu_support:
@@ -88,7 +79,7 @@ the ``cuda12`` extra when you install ``viperleed-jax``:
 
 .. code-block:: console
 
-   python -m pip install -e "./viperleed-jax[cuda12]" joblib
+   python -m pip install "viperleed-jax[cuda12] @ git+https://github.com/viperleed/viperleed-jax.git"
 
 For all other cases, install ``viperleed-jax`` as for the CPU, then follow the
 `JAX installation instructions <https://docs.jax.dev/en/latest/installation.html>`__.
@@ -102,5 +93,5 @@ To check which devices JAX can use, run
 
    python -c "import jax; print(jax.devices())"
 
-``viperleed.calc`` also writes the number of GPUs to its log file when the
-search starts, or a warning if JAX does not find any.
+If JAX does not find a GPU, a warning is also shown in the terminal when the
+search starts. This warning is not written to the log file.
