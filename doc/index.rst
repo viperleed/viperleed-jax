@@ -31,6 +31,8 @@ in the :doc:`ViPErLEED documentation<viperleed:index>`.
    :caption: User guide
    :maxdepth: 2
 
+   content/installation
+
 .. toctree::
    :caption: API
    :maxdepth: 2
