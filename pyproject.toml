@@ -6,7 +6,7 @@ build-backend = 'setuptools.build_meta'
 [project]
 name = 'viperleed-jax'
 description = 'on the fly tensor LEED'
-requires-python = '>=3.7'
+requires-python = '>=3.11'
 version = '0.10.0'
 license = {file = 'LICENSE'}
 
@@ -24,6 +24,10 @@ dependencies = [
     'interpax>=0.3.13',
     'equinox>=0.13',
     'anytree',
+    'fortranformat',
+    'joblib',
+    'matplotlib',
+    'scipy',
     ]
 
 keywords = [
@@ -36,8 +40,6 @@ keywords = [
 [project.optional-dependencies]
 dev = [
     'pytest',
-    'scipy',
-    'matplotlib',
     ]
 cuda12 = [
     'jax[cuda12]'
@@ -45,8 +47,12 @@ cuda12 = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["viperleed_jax"]
-namespaces = false
+include = ["viperleed_jax*"]
+# Some of the subpackages have no __init__.py
+namespaces = true
+
+[tool.setuptools.package-data]
+viperleed_jax = ["*.npy"]
 
 
 [tool.pylint]
