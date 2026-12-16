@@ -347,8 +347,11 @@ class TensorLEEDCalculator:
             site_elements = [
                 leaf.site_element for leaf in parameter_space.vib_tree.leaves
             ]
-            ref_t_matrices = self._calculate_reference_t_matrices(
-                ref_vib_amps, site_elements
+            ref_t_matrices = self._average_over_elements(
+                self._calculate_reference_t_matrices(
+                    ref_vib_amps, site_elements
+                ),
+                parameter_space.occ_tree.ref_calc_values,
             )
         else:
             # use the stored reference t-matrices from reference calculation
@@ -426,6 +429,29 @@ class TensorLEEDCalculator:
             )
         ref_t_matrices = jnp.array(ref_t_matrices)
         return jnp.einsum('ael->eal', ref_t_matrices)
+
+    def _average_over_elements(self, t_matrices, occupations):
+        """Average t-matrices over the elements of each atom.
+
+        Parameters
+        ----------
+        t_matrices : array, shape (n_energies, n_scatterers, l_max + 1)
+        occupations : array, shape (n_scatterers,)
+            Occupations in the reference calculation. They add up to less
+            than one for atoms with vacancies, which do not scatter.
+
+        Returns
+        -------
+        array, shape (n_energies, n_atoms, l_max + 1)
+            The same quantity as the t-matrices stored in the tensors.
+        """
+        weighted = t_matrices * jnp.asarray(occupations)[:, jnp.newaxis]
+        averaged = jax.ops.segment_sum(
+            jnp.swapaxes(weighted, 0, 1),
+            jnp.asarray(self.scatterer_to_atom_map),
+            num_segments=len(self._atom_nums),
+        )
+        return jnp.swapaxes(averaged, 0, 1)
 
     def _calc_delta_amp_prefactors(self):
         energies = self.energies
