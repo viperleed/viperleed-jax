@@ -26,9 +26,7 @@ energies or all atoms. Alternative names: ``energy`` and ``e`` for
 The two batch sizes are independent of each other. One that you do not give
 keeps its default.
 
-Calculations are more efficient when they run on larger arrays. However, more
-data has to be kept in memory at once. If you run out of memory, try to reduce
-the batch sizes.
+If you run out of memory, try to reduce the batch sizes.
 
 .. tip::
 
