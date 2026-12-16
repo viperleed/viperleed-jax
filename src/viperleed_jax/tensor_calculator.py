@@ -241,8 +241,10 @@ class TensorLEEDCalculator:
 
     @property
     def unit_cell_area(self):
+        # Add z = 0, as jnp.cross needs 3D vectors since JAX 0.12
+        unit_cell_3d = jnp.pad(self.unit_cell, ((0, 1), (0, 0)))
         return jnp.linalg.norm(
-            jnp.cross(self.unit_cell[:, 0], self.unit_cell[:, 1])
+            jnp.cross(unit_cell_3d[:, 0], unit_cell_3d[:, 1])
         )
 
     @property
