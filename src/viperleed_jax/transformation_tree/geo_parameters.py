@@ -9,6 +9,7 @@ import numpy as np
 import scipy
 
 from viperleed_jax.lib.math import EPS
+from viperleed_jax.lib.matrix import XYZ_TO_ZXY
 from .displacement_tree_layers import DisplacementTreeLayers
 from .linear_transformer import LinearMap
 from .nodes import (
@@ -19,7 +20,7 @@ from .nodes import (
 from .reduced_space import Zonotope
 from .tree import (
     DisplacementTree,
-    cartesian_direction,
+    direction_vectors_zxy,
     reject_fixed_range,
 )
 
@@ -240,8 +241,8 @@ class GeoTree(DisplacementTree):
     def _zonotope_from_bounds_line(self, geo_delta_line, primary_leaf):
         reject_fixed_range(geo_delta_line.range, geo_delta_line)
         # get vector and range information from the GEO_DELTA line
-        direction = cartesian_direction(geo_delta_line.direction, primary_leaf)
-        n_vectors = len(direction.vectors_zxy)
+        vectors = direction_vectors_zxy(geo_delta_line.direction, primary_leaf)
+        n_vectors = len(vectors)
 
         ranges = np.vstack(
             [
@@ -250,7 +251,7 @@ class GeoTree(DisplacementTree):
             ]
         )
         return Zonotope(
-            basis=direction.vectors_zxy,
+            basis=vectors.T,  # one vector per column
             ranges=ranges,
             offset=None,
         )
@@ -282,12 +283,18 @@ class GeoTree(DisplacementTree):
 
 
 def _direction_label_from_vector(vector):
-    if np.allclose(vector, [0.0, 1.0, 0.0]):
-        return 'x'
-    if np.allclose(vector, [0.0, 0.0, 1.0]):
-        return 'y'
-    if np.allclose(vector, [1.0, 0.0, 0.0]):
-        return 'z'
+    """Return the label of a zxy vector in user coordinates.
+
+    The label is the direction in which the atom moves when the
+    parameter increases, with positive z away from the bulk.
+    """
+    vector_xyz = XYZ_TO_ZXY.T @ vector
+    for label, axis in zip('xyz', np.eye(3)):
+        if np.allclose(vector_xyz, axis):
+            return label
+        if np.allclose(vector_xyz, -axis):
+            return f'-{label}'
 
     # if not aligned with primary axes, return full vector
-    return f'zxy({vector[0]:.2f},{vector[1]:.2f},{vector[2]:.2f})'
+    x, y, z = vector_xyz + 0.0
+    return f'xyz({x:.2f},{y:.2f},{z:.2f})'
