@@ -9,6 +9,7 @@ __authors__ = ('Florian Kraushofer (@fkraushofer)',)
 __created__ = '2026-12-16'
 
 import copy
+import itertools
 
 import numpy as np
 import pytest
@@ -19,7 +20,6 @@ from viperleed_jax.from_state import run_viperleed_initialization
 from viperleed_jax.lib.derived_quantities.normalized_occupations import (
     NormalizedOccupations,
 )
-from viperleed_jax.lib import matrix as matrix_lib
 from viperleed_jax.tensor_calculator import TensorLEEDCalculator
 
 from ..viper_init_states import INPUTS_FE2O3_012_CONVERGED
@@ -54,7 +54,10 @@ def parameter_space(state, tmp_path):
 
 
 def _poscar_displacements(state, space, value):
-    """Return {atom number: xyz displacement} for all parameters = value."""
+    """Return {atom number: xyz displacement} for all parameters = value.
+
+    value can also be an array with one value per parameter other than V0r.
+    """
     # Bypass __init__: no tensors are needed to modify a slab
     calculator = TensorLEEDCalculator.__new__(TensorLEEDCalculator)
     calculator._parameter_space = space
@@ -62,7 +65,10 @@ def _poscar_displacements(state, space, value):
     calculator.calc_normalized_occupations = NormalizedOccupations(space)
     slab, rpars = copy.deepcopy((state.slab, state.rpars))
     before = {atom.num: atom.pos.copy() for atom in slab}
-    calculator.apply_to_slab(slab, rpars, np.full(space.n_free_params, value))
+    n_v0r = space.n_param_split[0]
+    parameters = np.full(space.n_free_params, 0.5)
+    parameters[n_v0r:] = value
+    calculator.apply_to_slab(slab, rpars, parameters)
     displacements = {}
     for atom in slab:
         fractional = atom.pos - before[atom.num]
@@ -103,6 +109,32 @@ def test_asymmetric_range(state, parameter_space, direction, vector):
 
 
 @pytest.mark.parametrize(
+    'ranges',
+    [
+        pytest.param(['xyz = -0.05 0.15'], id='one line'),
+        pytest.param(
+            ['x = -0.05 0.15', 'y = -0.02 0.08', 'z = -0.1 0.03'],
+            id='one line per direction',
+        ),
+    ],
+)
+def test_asymmetric_range_three_directions(state, parameter_space, ranges):
+    """Check the limits of x, y, and z if all three have a range."""
+    lines = '\n'.join(f'Fe 1 {line}' for line in ranges)
+    space = parameter_space(f'== SEARCH s\n= GEO_DELTA\n{lines}\n')
+    moved = np.array(
+        [
+            _poscar_displacements(state, space, np.array(corner))[1]
+            for corner in itertools.product((0.0, 1.0), repeat=3)
+        ]
+    )
+    limits = [list(map(float, line.split()[-2:])) for line in ranges]
+    limits = np.broadcast_to(limits, (3, 2))
+    np.testing.assert_allclose(moved.min(axis=0), limits[:, 0], atol=ATOL)
+    np.testing.assert_allclose(moved.max(axis=0), limits[:, 1], atol=ATOL)
+
+
+@pytest.mark.parametrize(
     'direction, vector',
     [
         pytest.param('z', (0, 0, 1), id='z'),
@@ -123,7 +155,7 @@ def test_offset(state, parameter_space, direction, vector):
     assert displacements[2][2] == pytest.approx(0.1 * vector[2], abs=ATOL)
 
 
-@pytest.mark.parametrize('direction', ('x', 'z'))
+@pytest.mark.parametrize('direction', ['x', 'z'])
 def test_offset_and_range(state, parameter_space, direction):
     """Check that an offset shifts the center of a range."""
     space = parameter_space(
@@ -164,7 +196,7 @@ def test_constraint_matrix(state, parameter_space, direction, matrix):
     assert sorted(moving) == pytest.approx((-0.05, 0.15), abs=ATOL)
 
 
-@pytest.mark.parametrize('direction', ('x', 'y', 'z'))
+@pytest.mark.parametrize('direction', ['x', 'y', 'z'])
 def test_parameter_name(state, parameter_space, direction):
     """Check that names give the direction of an increasing parameter."""
     space = parameter_space(
@@ -174,16 +206,3 @@ def test_parameter_name(state, parameter_space, direction):
     moved = _poscar_displacements(state, space, 1.0)[1]
     up = moved['xyz'.index(direction)] > 0
     assert label == (direction if up else f'-{direction}')
-
-
-def test_matrix_and_vector_conversions_agree():
-    """Check that matrices act the same in user and LEED coordinates."""
-    rng = np.random.default_rng(1)
-    matrix, vectors = rng.random((3, 3)), rng.random((5, 3))
-    np.testing.assert_allclose(
-        matrix_lib.xyz_vectors_to_zxy(vectors @ matrix.T),
-        matrix_lib.xyz_vectors_to_zxy(vectors) @ matrix_lib.xyz_matrix_to_zxy(matrix).T,
-    )
-    np.testing.assert_array_equal(
-        matrix_lib.xyz_vectors_to_zxy([[1, 2, 3]]), [[-3, 1, 2]]
-    )

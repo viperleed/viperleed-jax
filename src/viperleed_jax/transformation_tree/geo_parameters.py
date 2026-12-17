@@ -251,7 +251,7 @@ class GeoTree(DisplacementTree):
             ]
         )
         return Zonotope(
-            basis=vectors,
+            basis=vectors.T,  # one vector per column
             ranges=ranges,
             offset=None,
         )

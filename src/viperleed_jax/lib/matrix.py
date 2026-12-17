@@ -78,10 +78,8 @@ def off_diagonal_frobenius(matrix):
 # The user gives Cartesian vectors as (x, y, z), with positive z away
 # from the bulk. The plugin works with (z, x, y) and positive z into the
 # bulk, like TensErLEED: v_zxy = XYZ_TO_ZXY @ v_xyz. This is the only
-# place where the sign of z is converted.
-XYZ_TO_ZXY = np.array([[0, 0, -1],
-                       [1, 0, 0],
-                       [0, 1, 0]])
+# matrix with the sign of z.
+XYZ_TO_ZXY = np.array([[0, 0, -1], [1, 0, 0], [0, 1, 0]])
 
 
 def xyz_vectors_to_zxy(vectors_xyz):
@@ -104,10 +102,10 @@ def xyz_vectors_to_zxy(vectors_xyz):
 
 
 def xyz_matrix_to_zxy(A_xyz: np.ndarray):
-    """
-    Convert a matrix (e.g. a linear operation) from user coordinates to
-    'LEED coordinates' (see xyz_vectors_to_zxy). Elements that mix z with
-    x or y change their sign.
+    """Convert a matrix from user to LEED coordinates.
+
+    See xyz_vectors_to_zxy for the coordinates. Elements that mix z
+    with x or y change their sign.
 
     Parameters
     ----------
