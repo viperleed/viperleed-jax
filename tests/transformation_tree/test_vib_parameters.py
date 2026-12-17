@@ -111,6 +111,17 @@ class TestFe2O3:
         with pytest.raises(ValueError, match='below zero amplitude'):
             fe2o3_tree.apply_bounds_line(line)
 
+    def test_offset_below_zero(self, fe2o3_tree):
+        """Check an offset for atoms that have no range."""
+        ref_amplitude = fe2o3_tree.leaves[0].ref_vib_amp
+        fe2o3_tree.apply_offsets(
+            OffsetsLine(f'vib Fe 1 = {-1.1 * ref_amplitude:.6f}')
+        )
+        fe2o3_tree.apply_bounds()
+        fe2o3_tree.apply_implicit_constraints()
+        with pytest.raises(ValueError, match='below zero amplitude'):
+            fe2o3_tree.finalize_tree()
+
     def test_apply_offsets_twice(self, fe2o3_tree):
         fe2o3_tree.apply_offsets(OffsetsLine('vib Fe 1 = 0.1'))
         with pytest.raises(ValueError, match='already defined'):

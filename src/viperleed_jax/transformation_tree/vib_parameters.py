@@ -123,6 +123,29 @@ class VibTree(DisplacementTree):
             offset=None,
         )
 
+    def finalize_tree(self):
+        """Finish setting up the tree, and check the vib. amplitudes.
+
+        In addition to the check of each range, this covers atoms with an
+        offset but no range, and those that are linked to a range.
+        """
+        super().finalize_tree()
+        transformer = self._raw_leaf_transformers
+        lowest = (
+            np.minimum(transformer.weights, 0).sum(axis=1)
+            + transformer.biases
+            + self._ref_vib_amplitudes
+        )
+        if any(lowest < -EPS):
+            leaf = self.leaves[np.argmin(lowest)]
+            msg = (
+                f'The offsets and ranges for {leaf.name} would lead to a '
+                f'below zero amplitude ({lowest.min():.4f}). Please adjust '
+                'the range or the offset.'
+            )
+            logger.error(msg)
+            raise ValueError(msg)
+
     def _post_process_values(self, raw_values):
         # add vibrational amplitudes at the start to raw values (vib deltas)
         return raw_values + self._ref_vib_amplitudes
