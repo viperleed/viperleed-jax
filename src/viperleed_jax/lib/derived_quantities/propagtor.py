@@ -151,9 +151,10 @@ class Propagators(LinearPropagatedQuantity):
     def __call__(self, geo_params, energy_ids):
         """Calculate propagators."""
         if self.use_symmetry:
-            displacements_angstrom = jnp.stack(
+            # The reshape is for a block without geometric displacements
+            displacements_angstrom = jnp.array(
                 [trafo(geo_params) for trafo in self.reference_transformers]
-            )
+            ).reshape(-1, 3)
             displacements_au = atomic_units.to_internal_displacement_vector(
                 displacements_angstrom
             )
