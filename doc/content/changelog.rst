@@ -25,8 +25,14 @@ Changed
    gets closer to the minimum. See :ref:`vlj_algo`.
 -  The ``grad_damping`` setting of :ref:`vlj_algo` is deprecated and has no
    effect.
--  The default for ``t-leed-l_max`` in :ref:`vlj_config` is one less than the
-   upper limit of LMAX. It was equal to the upper limit before.
+-  The default for ``t-leed-l_max`` in :ref:`vlj_config` is the highest value
+   that the reference calculation has used. In version 0.10.0, it was the upper
+   limit of LMAX.
+
+   The code on GitHub from December 2025 to December 2026 used one less than the
+   upper limit of LMAX. With this code, the amplitudes were less accurate if
+   LMAX was constant, or if the reference calculation reached the upper limit.
+   Tagged versions are not affected.
 -  A target with atom numbers and layers in the DISPLACEMENTS file, e.g.,
    ``Ag 1 L(2)``, selects all atoms with one of the numbers or in one of the
    layers. Before, it selected only atoms that fulfill both conditions.
@@ -38,7 +44,10 @@ Changed
 -  The plots that show how the parameters depend on each other
    (``parameter_space_*.pdf``) are more compact.
 -  The files with the history of the optimization (``TLOpt_*_history.npz``) also
-   contain the names of the parameters.
+   contain the names of the parameters. The name gives the direction in which an
+   atom moves if the parameter increases: ``z`` is away from the bulk, ``-z`` is
+   into the bulk. Parameters for ranges along *z* can have the opposite direction
+   compared to files from earlier versions.
 
 Added
 -----
@@ -50,6 +59,37 @@ Added
 Fixed
 -----
 
+The first four bugs in this list gave wrong results without an error message.
+They are also in the code on GitHub before 17 December 2026, in addition to the
+versions given for each of them.
+
+-  Positive *z* values in the DISPLACEMENTS file move atoms away from the bulk.
+   Before, they moved atoms into the bulk, e.g., ``z = 0 0.2`` was searched from
+   0 to −0.2 Å. All versions up to 0.10.0 are affected, for:
+
+   -  Ranges that are not symmetric around zero, along *z* or any direction with
+      a *z* component, e.g., ``xyz`` or ``xyz[1 0 1]``.
+   -  Offsets along such directions.
+   -  Constraints with a matrix that mixes *z* with *x* or *y*.
+
+-  If an atom has both an offset and a range, the range is centered on the
+   offset. Before, it was in the wrong place, e.g., with an offset of 0.07 Å
+   along *x*, a range of ±0.05 Å was searched from −0.19 to −0.07 Å instead of
+   0.02 to 0.12 Å. Versions 0.7.0 to 0.10.0 are affected, for atom positions,
+   vibration amplitudes, and occupations.
+-  The onset height of the inner potential follows the outermost atom. Before, it
+   followed the deepest one, so it normally did not change. All versions up to
+   0.10.0 are affected if the outermost atoms move along *z*. The error of the
+   intensities was about 1 % for a movement of 0.02 Å, and 3 % for 0.06 Å, in a
+   test on Ag(100). The effect on the *R* factor was small.
+-  The ``recalc_ref_t_matrices True`` setting of :ref:`vlj_config` works for
+   sites with more than one element or with vacancies. Before, the results were
+   meaningless. All versions with this setting (0.8.0 to 0.10.0) are affected.
+   The default, ``False``, is not affected.
+
+   The setting still gives wrong results if a search starts from existing tensor
+   files and the occupations or vibration amplitudes were changed after the
+   reference calculation, e.g., by a previous search.
 -  ``viperleed-jax`` can be installed directly from the address of its GitHub
    repository (see :ref:`installation`). Before, parts of it were missing unless
    it was installed with the ``-e`` option of ``pip``, and some of the packages
@@ -67,8 +107,8 @@ Fixed
 -  The ranges for atom positions in the DISPLACEMENTS file could be wrong, also
    for atoms that are not linked to others. Three kinds of ranges were affected:
 
-   -  Ranges that do not include zero. They could be extended to zero, e.g., a
-      *z* range from 0.05 to 0.15 became 0 to 0.15.
+   -  Ranges that do not include zero. They could be extended to zero, e.g., an
+      *x* range from 0.05 to 0.15 became 0 to 0.15.
    -  Ranges along a direction that is not parallel to the *x*, *y*, or *z* axis,
       also if this is only the case for one of several linked atoms.
    -  Ranges that are not symmetric around zero, if linked atoms move in
@@ -106,7 +146,7 @@ Added
 Fixed
 -----
 
--  Displacements along the surface normal in the negative direction gave wrong
+-  Displacements along the surface normal away from the bulk gave wrong
    amplitudes.
 -  Without a reference calculation in the same run, the experimental and the
    calculated beams did not always match.
