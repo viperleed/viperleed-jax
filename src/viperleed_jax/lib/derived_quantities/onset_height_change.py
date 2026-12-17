@@ -18,16 +18,20 @@ from viperleed_jax.transformation_tree.derived_quantities import (
 class OnsetHeightChange(DerivedQuantitySingleTree):
     """Derived quantity for onset height change.
 
-    Used to be called CXDisp in TensErLEED
+    The inner potential starts at the outermost atom. The change is
+    positive if the onset moves into the bulk. CXDISP in TensErLEED.
     """
 
     def __init__(self, parameter_space):
         super().__init__(parameter_space)
         self.name = 'onset_height_change'
 
-        # z positions of atoms in reference calculation
+        # z positions of atoms in reference calculation (into the bulk).
+        # A previous search block changes the atom, but not its oriState.
+        atoms = [leaf.atom.atom for leaf in self.tree.leaves]
+        ref_atoms = [atom.oriState or atom for atom in atoms]
         self.atoms_ref_z_position = jnp.array(
-            [leaf.atom.atom.cartpos[ATOM_Z_DIR_ID] for leaf in self.tree.leaves]
+            [atom.cartpos[ATOM_Z_DIR_ID] for atom in ref_atoms]
         )
 
     def _set_tree(self):
@@ -40,4 +44,4 @@ class OnsetHeightChange(DerivedQuantitySingleTree):
         displacements = self.tree(params)
         z_changes = displacements[:, DISP_Z_DIR_ID]
         new_z_pos = self.atoms_ref_z_position + z_changes
-        return jnp.max(new_z_pos) - jnp.max(self.atoms_ref_z_position)
+        return jnp.min(new_z_pos) - jnp.min(self.atoms_ref_z_position)

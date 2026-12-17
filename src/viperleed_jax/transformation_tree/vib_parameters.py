@@ -105,11 +105,14 @@ class VibTree(DisplacementTree):
         ).T
 
         # check if the range would go below zero amplitude
-        primary_leaf_ref_vib_amp = primary_leaf.ref_vib_amp
-        if any(primary_leaf_ref_vib_amp + vib_range < 0):
+        root = primary_leaf.root
+        offset = root.transformer_to_descendent(primary_leaf)(
+            np.zeros(root.dof)
+        )
+        if any(primary_leaf.ref_vib_amp + offset + vib_range < 0):
             msg = (
                 f'Vibrational range {vib_delta_line} would lead to '
-                'below zero amplitude. Please adjust the range.'
+                'below zero amplitude. Please adjust the range or the offset.'
             )
             logger.error(msg)
             raise ValueError(msg)

@@ -326,20 +326,11 @@ class TensorLEEDCalculator:
 
         if self.recalculate_ref_t_matrices:
             # calculate reference t-matrices for full LMAX
-            n_ref_vib_amps = len(parameter_space.vib_tree.leaves)
             logger.debug(
-                f'Calculating {n_ref_vib_amps} reference t-matrices for '
-                f'LMAX={self.max_l_max}.'
+                f'Calculating {len(parameter_space.atom_basis)} reference '
+                f't-matrices for LMAX={self.max_l_max}.'
             )
-            ref_vib_amps = [
-                leaf.ref_vib_amp for leaf in parameter_space.vib_tree.leaves
-            ]
-            site_elements = [
-                leaf.site_element for leaf in parameter_space.vib_tree.leaves
-            ]
-            ref_t_matrices = self._calculate_reference_t_matrices(
-                ref_vib_amps, site_elements
-            )
+            ref_t_matrices = self._calculate_reference_t_matrices()
         else:
             # use the stored reference t-matrices from reference calculation
             ref_t_matrices = self.ref_calc_result.t_matrices
@@ -400,22 +391,43 @@ class TensorLEEDCalculator:
             use_symmetry=self.use_symmetry,
         )
 
-    def _calculate_reference_t_matrices(self, ref_vib_amps, site_elements):
+    def _calculate_reference_t_matrices(self):
+        """Return the t-matrices of the reference calculation.
+
+        Returns
+        -------
+        array, shape (n_energies, n_atoms, l_max + 1)
+            The same quantity as the t-matrices stored in the tensors,
+            i.e., averaged over the elements of each atom.
+        """
         ref_t_matrices = []
-        for site_el, vib_amp in zip(site_elements, ref_vib_amps):
+        occupations = []
+        for scatterer in self.parameter_space.atom_basis:
+            # A previous search block changes the site, but not the tensors
+            site = scatterer.atom.site
+            ref_site = site if site.oriState is None else site.oriState
+            vib_amp = ref_site.vibamp[scatterer.element]
+            occupations.append(ref_site.occ[scatterer.element])
             batched_t_matrix = jax.vmap(
                 vib_dependent_tmatrix, in_axes=(None, 0, 0, None)
             )
             ref_t_matrices.append(
                 batched_t_matrix(
                     self.max_l_max,
-                    self.phaseshifts[site_el][:, : self.max_l_max + 1],
+                    self.phaseshifts[scatterer.site_element][:, : self.max_l_max + 1],
                     self.energies,
                     vib_amp,
                 )
             )
-        ref_t_matrices = jnp.array(ref_t_matrices)
-        return jnp.einsum('ael->eal', ref_t_matrices)
+        # The occupations of an atom add up to less than one if there are
+        # vacancies, which do not scatter.
+        averaged_t_matrices = average_perturbed_t_matrices(
+            jnp.array(ref_t_matrices),
+            self.scatterer_to_atom_map,
+            jnp.array(occupations),
+            self.n_atoms,
+        )
+        return jnp.einsum('ael->eal', averaged_t_matrices)
 
     def _calc_delta_amp_prefactors(self):
         energies = self.energies
@@ -453,6 +465,12 @@ class TensorLEEDCalculator:
         )
 
     def expand_params(self, free_params):
+        """Return V0r shift, displacements, vib. amplitudes and occupations.
+
+        The displacements (in Angstrom, one row per scatterer) are in LEED
+        coordinates: (z, x, y), with positive z into the bulk. This is the
+        opposite sign of z compared to POSCAR and DISPLACEMENTS.
+        """
         _free_params = np.asarray(free_params)
         v0r_params, geo_params, vib_params, occ_params = self.split_free_params(
             _free_params
@@ -695,7 +713,8 @@ class TensorLEEDCalculator:
         # convert to numpy arrays
         v0r = np.array(v0r)
         displacements = np.array(displacements)
-        # convert displacements from zxy to xyz order
+        # convert displacements from zxy to xyz order; the sign of z stays,
+        # as cartpos also has positive z into the bulk
         displacements = displacements[:, [1, 2, 0]]
         vibrations = np.array(vibrations)
         occupations = np.array(occupations)

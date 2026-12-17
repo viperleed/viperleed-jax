@@ -29,7 +29,7 @@ _REFERENCE_FILE_PATH_Z = (
 _REFERENCE_DATA_Z = np.load(_REFERENCE_FILE_PATH_Z)
 _COMPARE_ABS_Z = 8e-4  # for l_max=10
 _comparison_data_z = ComparisonTensErLEEDDeltaAmps(
-    _REFERENCE_DATA_Z, _COMPARE_ABS_Z
+    _REFERENCE_DATA_Z, _COMPARE_ABS_Z, z_parameters=(1, 2)
 )
 
 
