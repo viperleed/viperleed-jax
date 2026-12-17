@@ -100,6 +100,17 @@ class TestFe2O3:
         ]
         assert changes == pytest.approx([0.01, 0.05])
 
+    def test_offset_and_range_below_zero(self, fe2o3_tree):
+        """Check that the offset counts for the lower limit of the range."""
+        ref_amplitude = fe2o3_tree.leaves[0].ref_vib_amp
+        line = VibDeltaLine(f'Fe 1 = {-0.6 * ref_amplitude:.6f} 0.01')
+        fe2o3_tree.apply_bounds_line(line)  # fine without an offset
+        fe2o3_tree.apply_offsets(
+            OffsetsLine(f'vib Fe 1 = {-0.6 * ref_amplitude:.6f}')
+        )
+        with pytest.raises(ValueError, match='below zero amplitude'):
+            fe2o3_tree.apply_bounds_line(line)
+
     def test_apply_offsets_twice(self, fe2o3_tree):
         fe2o3_tree.apply_offsets(OffsetsLine('vib Fe 1 = 0.1'))
         with pytest.raises(ValueError, match='already defined'):
