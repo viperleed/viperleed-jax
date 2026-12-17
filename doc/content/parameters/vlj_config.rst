@@ -56,9 +56,11 @@ The available settings are:
    is used in the tensor-LEED calculation. A positive integer that is not
    larger than the maximum value used in the reference calculation.
 
-   **Default**: One less than the upper limit of :ref:`LMAX<viperleed:lmax>`.
-   If LMAX is not given, the upper limit is determined from
-   :ref:`PHASESHIFT_EPS<viperleed:phaseshiftmin>`.
+   **Default**: The highest value that the reference calculation has used. This
+   can be smaller than the upper limit of :ref:`LMAX<viperleed:lmax>`: unless
+   LMAX is constant, the reference calculation selects the value for each energy
+   with :ref:`PHASESHIFT_EPS<viperleed:phaseshiftmin>`.
+
    Alternative names: ``t_leed_lmax``, ``l_max``, ``lmax``.
 
 -  ``use_symmetry`` (experimental): Whether the calculation of the propagators
