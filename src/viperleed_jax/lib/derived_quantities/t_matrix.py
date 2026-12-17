@@ -86,9 +86,13 @@ class TMatrix(LinearPropagatedQuantity):
 
     @property
     def static_t_matrix_inputs(self):
+        # NB: includes offsets
         return [
-            (node.site_element, node.ref_vib_amp)
-            for node in self.static_reference_nodes
+            (node.site_element, vib_amp.item())
+            for node, vib_amp in zip(
+                self.static_reference_nodes,
+                self.static_reference_nodes_values,
+            )
         ]
 
     @property

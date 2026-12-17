@@ -24,6 +24,9 @@ from viperleed_jax.transformation_tree.derived_quantities import (
 )
 from viperleed_jax.transformation_tree.linear_transformer import LinearMap
 
+# Allow for the rounding of offsets in VIBROCC (in Angstrom)
+_SAME_DISPLACEMENT = 1e-5
+
 
 @partial(
     jax.tree_util.register_dataclass,
@@ -47,6 +50,24 @@ class PropagatorContext:
     is_dynamic_propagator: jnp.ndarray
 
 
+def _shares_starting_displacement(node):
+    """Return whether all atoms below node.parent started together.
+
+    Propagators of linked atoms are calculated from each other. This needs
+    total displacements with the same relation as their changes in this
+    block. It may not hold if the previous block had other constraints.
+    """
+    leaves = node.parent.leaves
+    start = np.concatenate([leaf.starting_value for leaf in leaves])
+    weights = np.vstack(
+        [node.parent.transformer_to_descendent(leaf).weights for leaf in leaves]
+    )
+    common_start = np.linalg.pinv(weights) @ start
+    return np.allclose(
+        weights @ common_start, start, rtol=0, atol=_SAME_DISPLACEMENT
+    )
+
+
 class Propagators(LinearPropagatedQuantity):
     def __init__(
         self,
@@ -62,6 +83,7 @@ class Propagators(LinearPropagatedQuantity):
             parameter_space=parameter_space,
             name='propagators',
             transformer_class=LinearMap,
+            node_requirement=_shares_starting_displacement,
         )
 
         self.kappa = jnp.asarray(kappa)
@@ -151,9 +173,15 @@ class Propagators(LinearPropagatedQuantity):
     def __call__(self, geo_params, energy_ids):
         """Calculate propagators."""
         if self.use_symmetry:
+            starts = [
+                leaf.starting_value for leaf in self.dynamic_reference_nodes
+            ]
             # The reshape is for a block without geometric displacements
             displacements_angstrom = jnp.array(
-                [trafo(geo_params) for trafo in self.reference_transformers]
+                [
+                    trafo(geo_params) + start
+                    for trafo, start in zip(self.reference_transformers, starts)
+                ]
             ).reshape(-1, 3)
             displacements_au = atomic_units.to_internal_displacement_vector(
                 displacements_angstrom

@@ -30,7 +30,7 @@ class VibLeafNode(AtomicLinearNode):
         dof = 1
         super().__init__(dof=dof, atom=atom)
         self._name = f'vib (At_{self.num},{self.site},{self.element})'
-        self.ref_vib_amp = atom.atom.site.vibamp[self.element]
+        self.ref_vib_amp = self.starting_value = atom.starting_vib_amp
 
 
 class VibConstraintNode(LinearConstraintNode):
@@ -124,8 +124,7 @@ class VibTree(DisplacementTree):
         )
 
     def _post_process_values(self, raw_values):
-        # add reference calculation vibrational amplitudes to raw values
-        # (vib deltas)
+        # add vibrational amplitudes at the start to raw values (vib deltas)
         return raw_values + self._ref_vib_amplitudes
 
     def is_centered(self):

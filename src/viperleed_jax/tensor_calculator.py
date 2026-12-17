@@ -681,14 +681,22 @@ class TensorLEEDCalculator:
         )
         logger.info(utils.format_benchmark_results(bench_results) + '\n')
 
-    # TODO: needs tests
     def apply_to_slab(self, slab, rpars, free_params):
+        """Write the structure for `free_params` to `slab`.
+
+        Sites and positions hold averages over elements and atoms. The
+        differences from the averages go to the offsets of each atom, as
+        for a TensErLEED search. They replace the previous offsets, which
+        are part of the structure.
+        """
         # make sure free_params do not exceed bounds
         np.clip(free_params, 0.0, 1.0, out=free_params)
         # atom basis from parameter space
         atom_basis = self.parameter_space.atom_basis
         for atom in slab:
             atom.storeOriState()
+            # displacements are relative to the reference calculation
+            atom.pos = atom.oriState.pos.copy()
         for site in slab.sitelist:
             if site.oriState is None:
                 tmp = copy.deepcopy(site)
@@ -742,11 +750,8 @@ class TensorLEEDCalculator:
             at_displacements = displacements[scatterer_indices]
             at_occupations = occupations[scatterer_indices]
 
-            averaged_displacement = (
-                at_displacements * at_occupations[:, np.newaxis]
-            )
-            averaged_displacement = (
-                averaged_displacement.sum(axis=0) / at_occupations.sum()
+            averaged_displacement = _weighted_average(
+                at_displacements, at_occupations
             )
 
             rel_at_displacements = at_displacements - averaged_displacement
@@ -754,9 +759,7 @@ class TensorLEEDCalculator:
             at.cartpos += averaged_displacement
 
             for scatterer, rel_disp in zip(at_scatterers, rel_at_displacements):
-                atom.disp_geo[scatterer.element] = (
-                    rel_disp  # TODO: fix to cartpos
-                )
+                at.offset_geo[scatterer.element] = rel_disp
 
         slab.update_fractional_from_cartesian()
 
@@ -778,9 +781,8 @@ class TensorLEEDCalculator:
                 scatterer_vibs = vibrations[scatterer_indices]
                 scatterer_occupations = occupations[scatterer_indices]
 
-                averaged_vib = scatterer_vibs * scatterer_occupations
-                averaged_vib = (
-                    averaged_vib.sum(axis=0) / scatterer_occupations.sum()
+                averaged_vib = _weighted_average(
+                    scatterer_vibs, scatterer_occupations
                 )
                 averaged_occ = scatterer_occupations.sum() / len(
                     scatterer_occupations
@@ -792,11 +794,18 @@ class TensorLEEDCalculator:
                 site.vibamp[element] = averaged_vib
                 site.occ[element] = averaged_occ
 
-                for scatterer, rel_vib in zip(
-                    siteel_scatterers, rel_scatterer_vibs
+                for scatterer, rel_vib, rel_occ in zip(
+                    siteel_scatterers, rel_scatterer_vibs, rel_scatterer_occ
                 ):
-                    scatterer.atom.disp_vib[element] = rel_vib
-                    scatterer.atom.disp_occ[element] = rel_scatterer_occ
+                    scatterer.atom.offset_vib[element] = rel_vib
+                    scatterer.atom.offset_occ[element] = rel_occ
+
+
+def _weighted_average(values, weights):
+    """Average over the first axis, with equal weights if all are zero."""
+    if not weights.any():
+        return values.mean(axis=0)
+    return (values.T * weights).T.sum(axis=0) / weights.sum()
 
 
 def evaluate_perturbed_t_matrix(propagator, vib_t_matrix):
