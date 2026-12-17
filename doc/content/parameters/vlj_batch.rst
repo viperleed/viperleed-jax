@@ -36,7 +36,8 @@ If you run out of memory:
    calculations, atoms are the "inner" loop, so it is better to keep their batch
    size large.
 #. If this is still not enough, and you use SLSQP or BFGS, set ``grad False``
-   for this algorithm, see :ref:`VLJ_ALGO<vlj_algo_grad>`.
+   for this algorithm, see :ref:`VLJ_ALGO<vlj_algo_grad>`. This can save much
+   more memory than smaller batches.
 
 .. tip::
 

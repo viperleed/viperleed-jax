@@ -150,4 +150,4 @@ The available settings are:
 
    If you run out of memory, first reduce the batch sizes with
    :ref:`vlj_batch`: the one for the energies first, then the one for the atoms.
-   If this is not enough, set ``grad False``.
+   If this is not enough, set ``grad False``, which can save much more memory.
