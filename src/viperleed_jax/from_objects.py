@@ -66,6 +66,10 @@ def setup_tl_calculator(
         The path to the tensor file.
     phaseshifts_path : path-like
         The path to the phaseshift file.
+    t_leed_l_max : int, optional
+        The highest l used for the tensor-LEED calculation. If not given,
+        take the one from VLJ_CONFIG, which defaults to the highest l
+        contained in the tensors.
     **kwargs : dict, optional
         Additional keyword arguments to be passed to the TensorLEEDCalculator.
 
@@ -97,15 +101,6 @@ def setup_tl_calculator(
         f'n_beams={n_beams}, n_energies={n_energies}.'
     )
 
-    # determine the l_max for the LEED calculation
-    if t_leed_l_max is None:
-        # if no l_max is provided, determine it from the rpars
-        logger.debug('No l_max provided, determining from rpars.')
-        t_leed_l_max = _determine_l_max(rpars)
-    logger.info(
-        f'Using l_max={t_leed_l_max} for the tensor-LEED calculation.'
-    )
-
     # read tensor file
     tensors = read_tensor_zip(tensor_path, ref_calc_lmax, n_beams, n_energies)
 
@@ -113,6 +108,14 @@ def setup_tl_calculator(
 
     non_bulk_atoms = [at for at in slab.atlist if not at.is_bulk]
     sorted_tensors = [tensors[f'T_{at.num}'] for at in non_bulk_atoms]
+
+    # determine the l_max for the LEED calculation
+    if t_leed_l_max is None:
+        logger.debug('No l_max provided, determining from VLJ_CONFIG.')
+        t_leed_l_max = _determine_l_max(rpars, sorted_tensors)
+    logger.info(
+        f'Using l_max={t_leed_l_max} for the tensor-LEED calculation.'
+    )
 
     # Combine data into a ReferenceData object
     logger.debug('Combining tensor data ...')
@@ -156,10 +159,13 @@ def setup_tl_calculator(
     return calculator
 
 
-def _determine_l_max(rpars):
+def _determine_l_max(rpars, tensors):
+    """Return the l_max given in VLJ_CONFIG, or the highest l in `tensors`."""
     if rpars.VLJ_CONFIG['t-leed-l_max'] == -1:
-        # use the maximum l_max from the reference calculation
-        return rpars.LMAX.max - 1
+        # use the highest l that the reference calculation has used. This
+        # can be smaller than LMAX.max, the highest one it may use.
+        # NB: there is one phaseshift more than l_max, for l = 0
+        return int(max(tensors[0].n_phaseshifts_per_energy)) - 1
 
     # use the l_max from the rparams
     return rpars.VLJ_CONFIG['t-leed-l_max']

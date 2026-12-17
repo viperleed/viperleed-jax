@@ -28,7 +28,9 @@ _REFERENCE_FILE_PATH = (
 _REFERENCE_DATA = np.load(_REFERENCE_FILE_PATH)
 
 _COMPARE_ABS = 13.5e-5
-_comparison_data = ComparisonTensErLEEDDeltaAmps(_REFERENCE_DATA, _COMPARE_ABS)
+_comparison_data = ComparisonTensErLEEDDeltaAmps(
+    _REFERENCE_DATA, _COMPARE_ABS, z_parameters=(1,)
+)
 
 ######################
 #    Cu111 LMAX=10   #

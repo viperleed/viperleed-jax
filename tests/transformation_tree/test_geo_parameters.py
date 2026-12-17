@@ -75,8 +75,9 @@ class TestFe2O3:
         assert 'Offset(geo Fe 1 z = 0.1)' in str(fe2o3_tree)
         last_node = fe2o3_tree.nodes[-1]
         assert len(last_node.children) == 1
+        # zxy with z into the bulk, the user's z is away from it
         assert last_node.children[0].transformer.biases == pytest.approx(
-            np.array([0.1, 0.0, 0.0])
+            np.array([-0.1, 0.0, 0.0])
         )
         assert last_node.children[0].transformer.weights == pytest.approx(
             np.eye(3)

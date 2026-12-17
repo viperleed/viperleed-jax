@@ -1,4 +1,4 @@
-"""Tests for reference intensities at oblique incidence.
+"""Tests for intensities at oblique incidence.
 
 The data in test_data/Ag_100_oblique stem from a TensErLEED reference
 calculation (viperleed calc, tensors kept) for Ag(100) at THETA 12, PHI 30.
@@ -11,6 +11,7 @@ there).
 __authors__ = ('Florian Kraushofer (@fkraushofer)',)
 __created__ = '2026-12-11'
 
+import copy
 from pathlib import Path
 
 import jax.numpy as jnp
@@ -33,6 +34,8 @@ _BEAMS_AND_EMERGENCE_ENERGY = (
     ((3, 0), 246),
     ((3, 1), 288),
 )
+_H2_2M = 3.80998212  # hbar^2 / (2 m_e) in eV Angstrom^2
+_BOHR = 0.529177211  # Angstrom
 
 
 @pytest.fixture(name='data', scope='module')
@@ -79,6 +82,22 @@ def fixture_intensity(calculator):
     return np.asarray(calculator.reference_intensity)
 
 
+@pytest.fixture(name='intensity_for_onset')
+def fixture_intensity_for_onset(calculator):
+    """Return a function that gives the intensities for an onset height.
+
+    The onset height is the only free parameter. The scattered amplitudes
+    are those of the reference calculation.
+    """
+    calc = copy.copy(calculator)
+    calc._split_free_params = lambda params: (None, params, None, None)
+    calc.calc_onset_height_change = lambda geo_params: geo_params[0]
+    calc.delta_amplitude = lambda _: jnp.zeros_like(
+        calc.ref_calc_result.ref_amps
+    )
+    return lambda onset: np.asarray(calc.intensity([onset]))
+
+
 def test_intensity_matches_theobeams(data, intensity):
     """Check I(E) per beam against the TensErLEED reference calculation."""
     theo = data['theo_intensities']
@@ -105,3 +124,40 @@ def test_beam_emergence_energy(data, intensity, beam, energy):
     first_plugin = incident_ev[intensity[:, i_beam] > 0]
     assert first_theo[0] == pytest.approx(energy)
     assert first_plugin[0] == pytest.approx(energy, abs=0.5)
+
+
+def _damping(data):
+    """Return the damping of incident plus outgoing wave (1/Angstrom).
+
+    This is the imaginary part of the surface-normal wave vectors inside
+    the crystal. The parallel components are the same as in vacuum.
+    """
+    e_vacuum = data['theo_energies']
+    inner_potential = (data['v0r'] + 1j * abs(data['v0i'])) * HARTREE
+    e_inside = e_vacuum + inner_potential
+    theta, phi = np.deg2rad(data['theta_deg']), np.deg2rad(data['phi_deg'])
+    k_par_in = np.outer(
+        np.sqrt(e_vacuum / _H2_2M) * np.sin(theta), (np.cos(phi), np.sin(phi))
+    )
+    g = data['beam_indices'] @ data['reciprocal_unit_cell'] / _BOHR
+    k_par_out = k_par_in[:, None, :] + g
+    k_in = np.sqrt(e_inside / _H2_2M - (k_par_in**2).sum(axis=-1))
+    k_out = np.sqrt(e_inside[:, None] / _H2_2M - (k_par_out**2).sum(axis=-1))
+    return k_in.imag[:, None] + k_out.imag
+
+
+@pytest.mark.parametrize('onset', [0.1, -0.1])
+def test_onset_height_changes_intensity(data, intensity_for_onset, onset):
+    """Check the effect of the onset height (Angstrom) on the intensities.
+
+    If the onset moves into the bulk (positive), the path in the damping
+    crystal is shorter, for the incident and for the outgoing wave, and
+    the intensities increase.
+    """
+    reference = intensity_for_onset(0.0)
+    emerged = reference > 0
+    assert emerged.any(axis=0).sum() > 1
+    ratio = intensity_for_onset(onset)[emerged] / reference[emerged]
+    assert (ratio > 1).all() if onset > 0 else (ratio < 1).all()
+    expected = np.exp(2 * onset * _damping(data))[emerged]
+    assert ratio == pytest.approx(expected, rel=1e-5)

@@ -75,16 +75,42 @@ def off_diagonal_frobenius(matrix):
     return np.linalg.norm(difference, 'fro')
 
 
-def xyz_matrix_to_zxy(A_xyz: np.ndarray):
+# The user gives Cartesian vectors as (x, y, z), with positive z away
+# from the bulk. The plugin works with (z, x, y) and positive z into the
+# bulk, like TensErLEED: v_zxy = XYZ_TO_ZXY @ v_xyz. This is the only
+# matrix with the sign of z.
+XYZ_TO_ZXY = np.array([[0, 0, -1], [1, 0, 0], [0, 1, 0]])
+
+
+def xyz_vectors_to_zxy(vectors_xyz):
+    """Convert vectors from user to LEED coordinates.
+
+    Parameters
+    ----------
+    vectors_xyz : numpy.ndarray, shape (n, 3)
+        Vectors (as rows) in user coordinates: order (x, y, z), with
+        positive z away from the bulk.
+
+    Returns
+    -------
+    numpy.ndarray, shape (n, 3)
+        The same vectors in LEED coordinates: order (z, x, y), with
+        positive z into the bulk.
     """
-    Takes a matrix (e.g. a linear operation) in a basis where coordinates
-    are ordered (x,y,z) and returns the corresponding matrix to be used in a
-    (z,x,y) coordinate system (i.e. in 'LEED coordinates').
+    # Adding zero turns -0.0 into 0.0
+    return np.asarray(vectors_xyz) @ XYZ_TO_ZXY.T + 0.0
+
+
+def xyz_matrix_to_zxy(A_xyz: np.ndarray):
+    """Convert a matrix from user to LEED coordinates.
+
+    See xyz_vectors_to_zxy for the coordinates. Elements that mix z
+    with x or y change their sign.
 
     Parameters
     ----------
     A_xyz : numpy.ndarray
-        The input matrix in xyz coordinates. Must be 3-dim int or float.
+        The input matrix in user coordinates. Must be 3-dim int or float.
 
     Returns
     -------
@@ -92,7 +118,4 @@ def xyz_matrix_to_zxy(A_xyz: np.ndarray):
         The transformed matrix, which will act on zxy vectors.
 
     """
-    P = np.array([[0, 1, 0],
-                  [0, 0, 1],
-                  [1, 0, 0]], dtype=A_xyz.dtype)  # v_xyz = P @ v_zxy
-    return P.T @ A_xyz @ P
+    return XYZ_TO_ZXY @ A_xyz @ XYZ_TO_ZXY.T + 0.0

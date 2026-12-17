@@ -50,6 +50,25 @@ class TestPt25Rh75_O_3x1:
         # all linked, so only one degree of freedom
         assert ptrh_tree.root.dof == 1
 
+    def test_offset_and_range(self, ptrh_tree):
+        """Check that an offset shifts the center of a range."""
+        rh_leaf = next(
+            i for i, leaf in enumerate(ptrh_tree.leaves) if leaf.element == 'Rh'
+        )
+        num = ptrh_tree.leaves[rh_leaf].num
+        ptrh_tree.apply_offsets(OffsetsLine(f'occ Me* {num} = -0.1'))
+        ptrh_tree.apply_bounds_line(
+            OccDeltaLine(f'Me* {num} = Rh 0.4 0.7, Pt 0.2 0.3')
+        )
+        ptrh_tree.apply_bounds()
+        ptrh_tree.apply_implicit_constraints()
+        ptrh_tree.finalize_tree()
+        occupations = [
+            ptrh_tree(np.full(ptrh_tree.root.dof, value))[rh_leaf]
+            for value in (0.0, 1.0)
+        ]
+        assert sorted(occupations) == pytest.approx([0.3, 0.6])
+
     def test_redundant_total_occ_constraint(self, ptrh_tree):
         """Test application of a redundant total occupation constraint."""
 
