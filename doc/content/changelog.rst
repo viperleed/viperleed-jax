@@ -63,6 +63,14 @@ The first four bugs in this list gave wrong results without an error message.
 They are also in the code on GitHub before 17 December 2026, in addition to the
 versions given for each of them.
 
+.. note::
+   If the structure was changed after the reference calculation, e.g., by a
+   previous search, run a new reference calculation before the next search. A
+   search that starts from the old tensor files gives wrong results without an
+   error message: for changed positions with any setting, for changed
+   occupations or vibration amplitudes with ``recalc_ref_t_matrices True``. This
+   is not fixed yet.
+
 -  Positive *z* values in the DISPLACEMENTS file move atoms away from the bulk.
    Before, they moved atoms into the bulk, e.g., ``z = 0 0.2`` was searched from
    0 to −0.2 Å. All versions up to 0.10.0 are affected, for:
@@ -84,12 +92,9 @@ versions given for each of them.
    test on Ag(100). The effect on the *R* factor was small.
 -  The ``recalc_ref_t_matrices True`` setting of :ref:`vlj_config` works for
    sites with more than one element or with vacancies. Before, the results were
-   meaningless. All versions with this setting (0.8.0 to 0.10.0) are affected.
-   The default, ``False``, is not affected.
-
-   The setting still gives wrong results if a search starts from existing tensor
-   files and the occupations or vibration amplitudes were changed after the
-   reference calculation, e.g., by a previous search.
+   meaningless. Versions 0.8.0 to 0.10.0 are affected, and 0.7.0 and 0.7.1 with
+   the ``SEARCH_RECALC_TMATRICES`` parameter. The default, ``False``, is not
+   affected.
 -  ``viperleed-jax`` can be installed directly from the address of its GitHub
    repository (see :ref:`installation`). Before, parts of it were missing unless
    it was installed with the ``-e`` option of ``pip``, and some of the packages
@@ -97,6 +102,8 @@ versions given for each of them.
 -  The search works with JAX 0.12. Before, it stopped with an error.
 -  More than one search in the same run works, e.g., with several search blocks
    in the DISPLACEMENTS file. Before, the second search stopped with an error.
+   The result is still wrong if there is no reference calculation between the
+   search blocks.
 -  With two algorithms, the second one now starts from the best result of the
    first. Before, SLSQP could start from a different structure if CMA-ES was
    first and the ``precondition`` setting of :ref:`vlj_config` was on.
