@@ -54,7 +54,7 @@ Added
 
 -  Directions in the DISPLACEMENTS file can be given relative to the unit-cell
    vectors, e.g., ``a``, ``b``, or ``ab[1 2]``, for ranges and offsets of atom
-   positions.
+   positions. ``[1 2]`` is equivalent to ``ab[1 2]``.
 
 Fixed
 -----
@@ -107,7 +107,8 @@ versions given for each of them.
 -  With two algorithms, the second one now starts from the best result of the
    first. Before, SLSQP could start from a different structure if CMA-ES was
    first and the ``precondition`` setting of :ref:`vlj_config` was on.
--  BFGS with gradients now works in ``viperleed.calc``.
+-  BFGS with gradients can be used in a search. Before, it stopped with an
+   error.
 -  Parameter values outside of their range are no longer used for the final
    structure. They are set to the limit of the range.
 -  Beam intensities were wrong if the electron beam was not at normal incidence.
