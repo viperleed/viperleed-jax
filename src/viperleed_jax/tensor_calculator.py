@@ -336,23 +336,11 @@ class TensorLEEDCalculator:
 
         if self.recalculate_ref_t_matrices:
             # calculate reference t-matrices for full LMAX
-            n_ref_vib_amps = len(parameter_space.vib_tree.leaves)
             logger.debug(
-                f'Calculating {n_ref_vib_amps} reference t-matrices for '
-                f'LMAX={self.max_l_max}.'
+                f'Calculating {len(parameter_space.atom_basis)} reference '
+                f't-matrices for LMAX={self.max_l_max}.'
             )
-            ref_vib_amps = [
-                leaf.ref_vib_amp for leaf in parameter_space.vib_tree.leaves
-            ]
-            site_elements = [
-                leaf.site_element for leaf in parameter_space.vib_tree.leaves
-            ]
-            ref_t_matrices = self._average_over_elements(
-                self._calculate_reference_t_matrices(
-                    ref_vib_amps, site_elements
-                ),
-                parameter_space.occ_tree.ref_calc_values,
-            )
+            ref_t_matrices = self._calculate_reference_t_matrices()
         else:
             # use the stored reference t-matrices from reference calculation
             ref_t_matrices = self.ref_calc_result.t_matrices
@@ -413,45 +401,43 @@ class TensorLEEDCalculator:
             use_symmetry=self.use_symmetry,
         )
 
-    def _calculate_reference_t_matrices(self, ref_vib_amps, site_elements):
+    def _calculate_reference_t_matrices(self):
+        """Return the t-matrices of the reference calculation.
+
+        Returns
+        -------
+        array, shape (n_energies, n_atoms, l_max + 1)
+            The same quantity as the t-matrices stored in the tensors,
+            i.e., averaged over the elements of each atom.
+        """
         ref_t_matrices = []
-        for site_el, vib_amp in zip(site_elements, ref_vib_amps):
+        occupations = []
+        for scatterer in self.parameter_space.atom_basis:
+            # A previous search block changes the site, but not the tensors
+            site = scatterer.atom.site
+            ref_site = site if site.oriState is None else site.oriState
+            vib_amp = ref_site.vibamp[scatterer.element]
+            occupations.append(ref_site.occ[scatterer.element])
             batched_t_matrix = jax.vmap(
                 vib_dependent_tmatrix, in_axes=(None, 0, 0, None)
             )
             ref_t_matrices.append(
                 batched_t_matrix(
                     self.max_l_max,
-                    self.phaseshifts[site_el][:, : self.max_l_max + 1],
+                    self.phaseshifts[scatterer.site_element][:, : self.max_l_max + 1],
                     self.energies,
                     vib_amp,
                 )
             )
-        ref_t_matrices = jnp.array(ref_t_matrices)
-        return jnp.einsum('ael->eal', ref_t_matrices)
-
-    def _average_over_elements(self, t_matrices, occupations):
-        """Average t-matrices over the elements of each atom.
-
-        Parameters
-        ----------
-        t_matrices : array, shape (n_energies, n_scatterers, l_max + 1)
-        occupations : array, shape (n_scatterers,)
-            Occupations in the reference calculation. They add up to less
-            than one for atoms with vacancies, which do not scatter.
-
-        Returns
-        -------
-        array, shape (n_energies, n_atoms, l_max + 1)
-            The same quantity as the t-matrices stored in the tensors.
-        """
-        weighted = t_matrices * jnp.asarray(occupations)[:, jnp.newaxis]
-        averaged = jax.ops.segment_sum(
-            jnp.swapaxes(weighted, 0, 1),
-            jnp.asarray(self.scatterer_to_atom_map),
-            num_segments=len(self._atom_nums),
+        # The occupations of an atom add up to less than one if there are
+        # vacancies, which do not scatter.
+        averaged_t_matrices = average_perturbed_t_matrices(
+            jnp.array(ref_t_matrices),
+            self.scatterer_to_atom_map,
+            jnp.array(occupations),
+            self.n_atoms,
         )
-        return jnp.swapaxes(averaged, 0, 1)
+        return jnp.einsum('ael->eal', averaged_t_matrices)
 
     def _calc_delta_amp_prefactors(self):
         energies = self.energies
