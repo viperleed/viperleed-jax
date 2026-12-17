@@ -4,6 +4,8 @@ import numpy as np
 import pytest
 from pytest_cases import case, parametrize_with_cases
 
+from viperleed_jax.tensor_calculator import TensorLEEDCalculator
+
 
 class TensorCalculatorsWithInfo:
     """Tensor calculators with basic information for cross-checking."""
@@ -113,6 +115,21 @@ def test_calculator_creation(calculator, info):
     assert calculator is not None
     assert calculator.n_beams == info.n_beams
     assert len(calculator.energies) == info.n_energies
+
+
+@pytest.mark.parametrize(
+    'vectors',
+    [
+        pytest.param(((3.0, 1.0), (-1.0, 2.0)), id='right-handed'),
+        pytest.param(((-1.0, 2.0), (3.0, 1.0)), id='left-handed'),
+    ],
+)
+def test_unit_cell_area_oblique(vectors):
+    """Check that the area is positive for both orders of the vectors."""
+    # Bypass __init__: the area needs only the unit cell
+    calculator = TensorLEEDCalculator.__new__(TensorLEEDCalculator)
+    calculator.unit_cell = np.array(vectors).T
+    assert calculator.unit_cell_area == pytest.approx(7.0)
 
 
 @parametrize_with_cases('calculator, abs', cases=TensorCalculatorsWithSpace)
