@@ -78,7 +78,7 @@ html_theme_options = {
     # Toc options
     'collapse_navigation': True,
     'sticky_navigation': True,
-    'includehidden': False,
+    'includehidden': True,  # Parameter pages are in a hidden toctree
 }
 
 html_css_files = [
