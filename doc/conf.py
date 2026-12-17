@@ -52,7 +52,10 @@ intersphinx_mapping = {
 }
 
 # Same style of citations as in the main ViPErLEED documentation
-bibtex_bibfiles = ['references.bib']
+bibtex_bibfiles = [
+    '../CITATION.bib',  # The viperleed-jax paper
+    'references.bib',
+]
 bibtex_default_style = 'unsrt'  # use numbers
 bibtex_reference_style = 'label'  # use numbers in text too
 

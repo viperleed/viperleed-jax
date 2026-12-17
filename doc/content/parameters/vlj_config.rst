@@ -6,7 +6,7 @@ VLJ_CONFIG
 VLJ_CONFIG sets general options of ``viperleed-jax`` for the
 :ref:`tensor-LEED<viperleed:tensor_leed>` optimization. They control how
 amplitude changes are calculated and how the optimization is done. The methods
-are described in :cite:t:`imreStructuralOptimizationTensErLEED2026`.
+are described in :cite:t:`imreStructuralOptimizationTensorLEED2026`.
 
 **Default**: VLJ_CONFIG = precondition True, recalc_ref_t_matrices False,
 use_symmetry True, preoptimize_v0r True. See below for ``t-leed-l_max``.
