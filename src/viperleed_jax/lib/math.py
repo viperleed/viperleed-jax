@@ -144,8 +144,10 @@ def cart_to_polar(c):
     # phi = 2*jnp.arctan(
     #     _divide_zero_safe(y, (x_y_norm+x)+EPS, 0.0)
     # )
-    phi = jnp.sign(y) * jnp.arccos(divide_zero_safe(x, (x_y_norm) + EPS, 0.0))
-    phi = jnp.where(y != 0.0, phi, jnp.heaviside(-x, 0) * jnp.pi)
+    # (The regularized arccos(x / (|xy| + EPS)) is wrong by up to ~sqrt(EPS/|x|)
+    # rad when y is tiny but non-zero, e.g., from rounding in a previous block.)
+    on_axis = (x == 0.0) & (y == 0.0)
+    phi = jnp.arctan2(jnp.where(on_axis, 0.0, y), jnp.where(on_axis, 1.0, x))
 
     return r, theta, phi
 
