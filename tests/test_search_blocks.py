@@ -199,6 +199,7 @@ parametrize_handover = pytest.mark.parametrize('hand_over', HANDOVERS)
     [
         pytest.param('z = -0.02 0.08', 'x = -0.05 0.05', id='z-x'),
         pytest.param('z = -0.02 0.08', 'x = -0.03 0.05', id='z-x asymmetric'),
+        pytest.param('z = -0.02 0.08', 'z = -0.03 0.05', id='z-z asymmetric'),
         pytest.param('x = -0.05 0.05', 'y = -0.05 0.05', id='x-y'),
         pytest.param('y = -0.05 0.05', 'z = -0.05 0.05', id='y-z'),
         pytest.param('xy[1 1] = -0.05 0.05', 'x = -0.05 0.05', id='xy-x'),
