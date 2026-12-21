@@ -102,8 +102,21 @@ versions given for each of them.
 -  The search works with JAX 0.12. Before, it stopped with an error.
 -  More than one search in the same run works, e.g., with several search blocks
    in the DISPLACEMENTS file. Before, the second search stopped with an error.
-   The result is still wrong if there is no reference calculation between the
-   search blocks.
+-  With several search blocks (or loops) and no reference calculation in
+   between, each block starts from the result of the previous one. Before, a
+   block was calculated from the reference structure, but its result was added
+   to that of the previous block, so the *R* factor and the written structure
+   did not belong together. There was no error message.
+-  Search blocks with only ``VIB_DELTA`` or ``OCC_DELTA``, or with a range for
+   all vibration amplitudes, no longer stop with an error. The first of these
+   failed since version 0.7.0.
+-  Offsets of vibration amplitudes for atoms without a range are used in the
+   calculation. Before, they were only written to the VIBROCC file.
+-  Search offsets in the VIBROCC input file are used as the start of the
+   search. Before, they were ignored. The result of a search with a single
+   block can therefore change if VIBROCC contains search offsets.
+-  Differences between the elements or atoms at one site are written to the
+   VIBROCC file as search offsets. Before, they were lost.
 -  With two algorithms, the second one now starts from the best result of the
    first. Before, SLSQP could start from a different structure if CMA-ES was
    first and the ``precondition`` setting of :ref:`vlj_config` was on.
