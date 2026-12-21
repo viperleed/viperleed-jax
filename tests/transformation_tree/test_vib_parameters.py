@@ -122,6 +122,20 @@ class TestFe2O3:
         with pytest.raises(ValueError, match='below zero amplitude'):
             fe2o3_tree.finalize_tree()
 
+    def test_range_below_zero_through_link(self, fe2o3_tree):
+        """Check a range that is fine for one atom, but not for a linked one."""
+        ref_amplitude = fe2o3_tree.leaves[0].ref_vib_amp
+        fe2o3_tree.apply_explicit_constraint(
+            ConstraintLine('vib Fe 3 = 2 Fe 1')
+        )
+        fe2o3_tree.apply_bounds_line(
+            VibDeltaLine(f'Fe 1 = {-0.6 * ref_amplitude:.6f} 0.01')
+        )
+        fe2o3_tree.apply_bounds()
+        fe2o3_tree.apply_implicit_constraints()
+        with pytest.raises(ValueError, match='At_3.*below zero amplitude'):
+            fe2o3_tree.finalize_tree()
+
     def test_apply_offsets_twice(self, fe2o3_tree):
         fe2o3_tree.apply_offsets(OffsetsLine('vib Fe 1 = 0.1'))
         with pytest.raises(ValueError, match='already defined'):

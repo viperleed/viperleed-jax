@@ -315,6 +315,16 @@ def test_different_atoms_at_one_site(run_mixed, hand_over):
     np.testing.assert_allclose(occupations, result[3], atol=1e-9)
 
 
+def test_element_absent_at_one_site(tmp_path):
+    """Check that an element at occupation zero keeps a finite amplitude."""
+    run = _Run(tmp_path, MIXED.replace('Cu 0.6, Ni 0.4', 'Cu 1.0, Ni 0.0'))
+    run.block('= GEO_DELTA\nCu_surf z = -0.05 0.05')
+    run.finish(np.full(run.calculator.n_free_parameters, 0.5))
+    site = run.slab.atlist[0].site
+    assert site.occ['Ni'] == 0
+    assert np.isfinite(list(site.vibamp.values())).all()
+
+
 def test_different_occupations_at_one_site(run_mixed):
     """Check the start from different occupations of atoms at one site."""
     run_mixed.block('= OCC_DELTA\nCu_def L(2) = Cu 0.6 0.9, Ni 0.4 0.1')
