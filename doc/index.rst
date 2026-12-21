@@ -17,9 +17,9 @@ parts of the ViPErLEED project, including ``viperleed.calc``, can be found
 in the :doc:`ViPErLEED documentation<viperleed:index>`.
 
 .. note::
-   This documentation is still being written. Until it is complete, see
-   the README of the `viperleed-jax repository
-   <https://github.com/viperleed/viperleed-jax>`__.
+   Some parts of this documentation are still missing: how to select
+   ``viperleed-jax`` for a search in ``viperleed.calc``, which features it
+   supports, and how to use it from Python (API).
 
 .. Add new pages to the toctree with the fitting caption below, by
    path relative to this folder and without extension (e.g., a new
@@ -31,6 +31,9 @@ in the :doc:`ViPErLEED documentation<viperleed:index>`.
    :caption: User guide
    :maxdepth: 2
 
+   content/installation
+   content/parameters
+
 .. toctree::
    :caption: API
    :maxdepth: 2
@@ -38,3 +41,6 @@ in the :doc:`ViPErLEED documentation<viperleed:index>`.
 .. toctree::
    :caption: About
    :maxdepth: 2
+
+   content/citing
+   content/changelog
