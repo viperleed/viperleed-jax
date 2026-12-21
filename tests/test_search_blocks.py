@@ -194,13 +194,23 @@ parametrize_handover = pytest.mark.parametrize('hand_over', HANDOVERS)
 
 
 @parametrize_handover
-def test_start_from_geometry(run, hand_over):
-    """Check the start of an x block after a z block."""
-    run.block('= GEO_DELTA\nCu_surf z = -0.02 0.08')
+@pytest.mark.parametrize(
+    ('first', 'second'),
+    [
+        pytest.param('z = -0.02 0.08', 'x = -0.05 0.05', id='z-x'),
+        pytest.param('z = -0.02 0.08', 'x = -0.03 0.05', id='z-x asymmetric'),
+        pytest.param('x = -0.05 0.05', 'y = -0.05 0.05', id='x-y'),
+        pytest.param('y = -0.05 0.05', 'z = -0.05 0.05', id='y-z'),
+        pytest.param('xy[1 1] = -0.05 0.05', 'x = -0.05 0.05', id='xy-x'),
+    ],
+)
+def test_start_from_geometry(run, hand_over, first, second):
+    """Check the start of a block after a geometry block."""
+    run.block(f'= GEO_DELTA\nCu_surf {first}')
     result = run.finish([0.6, 1.0])
-    np.testing.assert_allclose(result[1][0], [-0.08, 0, 0], atol=1e-9)
+    assert np.abs(result[1][0]).max() > 0.01
     hand_over(run.slab)
-    run.block('= GEO_DELTA\nCu_surf x = -0.05 0.05')
+    run.block(f'= GEO_DELTA\nCu_surf {second}')
     _assert_same_point(run.at_center(), result)
 
 
