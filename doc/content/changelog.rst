@@ -112,13 +112,14 @@ versions given for each of them.
    together. There was no error message. No released version is affected by this.
 -  Search blocks with only ``VIB_DELTA`` or ``OCC_DELTA``, or with a range for
    all vibration amplitudes, no longer stop with an error. The first of these
-   failed since version 0.7.0.
+   failed from version 0.7.0 on.
 -  Offsets of vibration amplitudes for atoms without a range are used in the
    calculation. Before, they were only written to the VIBROCC file, without an
    error message, in all versions up to 0.10.0.
 -  Search offsets in the VIBROCC input file are used as the start of the
-   search. Before, they were ignored, without an error message, in all versions up to 0.10.0. The result of a search
-   with a single block can therefore change if VIBROCC contains search offsets.
+   search. Before, they were ignored, without an error message, in all versions
+   up to 0.10.0. The result of a search with a single block can therefore change
+   if VIBROCC contains search offsets.
 -  Differences between the elements or atoms at one site are written to the
    VIBROCC file as search offsets. Before, they were lost, without an error
    message, in all versions up to 0.10.0.
