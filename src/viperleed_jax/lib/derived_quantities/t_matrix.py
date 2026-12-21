@@ -150,7 +150,6 @@ class TMatrix(LinearPropagatedQuantity):
         energy_indices = jnp.arange(len(energies))
         static_t_matrix_inputs = self.static_t_matrix_inputs
         if not static_t_matrix_inputs:
-            # If there are no static inputs, store an empty array.
             return jnp.array([])
 
         # Outer loop: iterate over energy indices with batching

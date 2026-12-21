@@ -34,6 +34,10 @@ Cu_def = 0.085
 # Differences in R at the center of a block and at the end of the one
 # before, from rounding only (the wave vectors have single precision)
 R_ATOL = 1e-6
+# Tolerance for comparing structural values, and the minimum change of R
+# that an amplitude of the size used below must cause
+ATOL = 1e-9
+R_EFFECT = 1e-4
 # Enough here, and much faster than that of the tensors
 L_MAX = 3
 
@@ -92,11 +96,6 @@ class _Run:
         space = self.calculator.parameter_space
         return self.at(space.reference_parameters())
 
-    def reference_calculation(self):
-        """Make the current structure the reference (see refcalc.py)."""
-        for item in (*self.slab, *self.slab.sitelist):
-            item.oriState = None
-
     def z(self, num):
         """Return the z position of atom `num`, away from the bulk."""
         atom = next(atom for atom in self.slab if atom.num == num)
@@ -140,7 +139,7 @@ def _assert_same_point(values, expected):
     """Check R (first item) and the structure."""
     assert values[0] == pytest.approx(expected[0], abs=R_ATOL)
     for value, expected_value in zip(values[1:], expected[1:]):
-        np.testing.assert_allclose(value, expected_value, atol=1e-9)
+        np.testing.assert_allclose(value, expected_value, atol=ATOL)
 
 
 @pytest.mark.parametrize(
@@ -177,17 +176,17 @@ def test_unperturbed_without_geometry(run):
     calculator = run.block('= VIB_DELTA\nCu_surf = -0.02 0.02')
     center = calculator.parameter_space.reference_parameters()
     np.testing.assert_allclose(
-        calculator.delta_amplitude(center), 0, atol=1e-9
+        calculator.delta_amplitude(center), 0, atol=ATOL
     )
     assert calculator.R(center) == pytest.approx(unperturbed, abs=R_ATOL)
     # and the amplitude has an effect
-    assert abs(calculator.R(np.array([0.5, 1.0])) - unperturbed) > 1e-4
+    assert abs(calculator.R(np.array([0.5, 1.0])) - unperturbed) > R_EFFECT
 
 
 # How the slab gives the previous result to the next block: a slab that
 # still has it, or one that is reset and has it as offsets.
 HANDOVERS = [
-    pytest.param(lambda slab: None, id='slab'),
+    pytest.param(lambda _: None, id='slab'),
     pytest.param(lambda slab: slab.restoreOriState(), id='offsets'),
 ]
 parametrize_handover = pytest.mark.parametrize('hand_over', HANDOVERS)
@@ -224,12 +223,12 @@ def test_sum_of_three_blocks(run, hand_over):
         _, displacements, *_ = run.finish([0.5, 1.0])
         assert run.z(1) - z_start == pytest.approx(0.1 * n_blocks)
         np.testing.assert_allclose(
-            displacements[0], [-0.1 * n_blocks, 0, 0], atol=1e-9
+            displacements[0], [-0.1 * n_blocks, 0, 0], atol=ATOL
         )
         hand_over(run.slab)
     run.block('= GEO_DELTA\nCu_surf x = -0.1 0.1')
     result = run.finish([0.5, 1.0])
-    np.testing.assert_allclose(result[1][0], [-0.2, 0.1, 0], atol=1e-9)
+    np.testing.assert_allclose(result[1][0], [-0.2, 0.1, 0], atol=ATOL)
     assert run.z(1) - z_start == pytest.approx(0.2)
     atom = run.slab.atlist[0]
     assert atom.distance(atom.oriState) == pytest.approx(0.05**0.5)
@@ -271,7 +270,8 @@ def test_start_after_reference_calculation(run):
     """Check that a reference calculation resets the starting point."""
     run.block('= GEO_DELTA\nCu* z = -0.1 0.1\n= VIB_DELTA\nCu* = -0.02 0.02')
     run.finish(np.linspace(0.1, 0.9, run.calculator.n_free_parameters))
-    run.reference_calculation()
+    for item in (*run.slab, *run.slab.sitelist):
+        item.oriState = None  # as after a reference calculation
     vib_amp = run.slab.atlist[0].site.vibamp['Cu']
     run.block('= GEO_DELTA\nCu_surf z = -0.1 0.1')
     _, displacements, vib_amps, _ = run.at_center()
@@ -292,15 +292,15 @@ def test_different_atoms_at_one_site(run_mixed, hand_over):
     result = run_mixed.finish(np.linspace(0.1, 0.9, n_parameters))
 
     vib_amps, occupations = run_mixed.written()
-    np.testing.assert_allclose(vib_amps, result[2], atol=1e-9)
-    np.testing.assert_allclose(occupations, result[3], atol=1e-9)
+    np.testing.assert_allclose(vib_amps, result[2], atol=ATOL)
+    np.testing.assert_allclose(occupations, result[3], atol=ATOL)
     scatterers = run_mixed.calculator.parameter_space.atom_basis
     for scatterer, (z, x, y) in zip(scatterers, result[1]):
         atom = scatterer.atom
         moved = slab.ucell @ atom.pos - start[atom.num]
         # z of the offset is positive into the bulk
         moved += atom.offset_geo[scatterer.element] * (1, 1, -1)
-        np.testing.assert_allclose(moved, (x, y, -z), atol=1e-9)
+        np.testing.assert_allclose(moved, (x, y, -z), atol=ATOL)
 
     hand_over(slab)
     run_mixed.block('= GEO_DELTA\nCu_surf x = -0.1 0.1')
@@ -311,8 +311,8 @@ def test_different_atoms_at_one_site(run_mixed, hand_over):
     n_parameters = run_mixed.calculator.n_free_parameters
     result = run_mixed.finish(np.linspace(0.8, 0.2, n_parameters))
     vib_amps, occupations = run_mixed.written()
-    np.testing.assert_allclose(vib_amps, result[2], atol=1e-9)
-    np.testing.assert_allclose(occupations, result[3], atol=1e-9)
+    np.testing.assert_allclose(vib_amps, result[2], atol=ATOL)
+    np.testing.assert_allclose(occupations, result[3], atol=ATOL)
 
 
 def test_element_absent_at_one_site(tmp_path):
@@ -330,7 +330,7 @@ def test_different_occupations_at_one_site(run_mixed):
     run_mixed.block('= OCC_DELTA\nCu_def L(2) = Cu 0.6 0.9, Ni 0.4 0.1')
     result = run_mixed.finish([0.5, 1.0, 1.0])
     _, occupations = run_mixed.written()
-    np.testing.assert_allclose(occupations, result[3], atol=1e-9)
+    np.testing.assert_allclose(occupations, result[3], atol=ATOL)
     run_mixed.block('= GEO_DELTA\nCu_surf x = -0.1 0.1')
     _assert_same_point(run_mixed.at_center(), result)
 
@@ -338,7 +338,7 @@ def test_different_occupations_at_one_site(run_mixed):
     run_mixed.block('= OCC_DELTA\nCu_def L(2) = Cu 0.5 0.8, Ni 0.5 0.2')
     result = run_mixed.finish([0.5, 0.3, 0.7])
     _, occupations = run_mixed.written()
-    np.testing.assert_allclose(occupations, result[3], atol=1e-9)
+    np.testing.assert_allclose(occupations, result[3], atol=ATOL)
 
 
 def test_linked_after_different_displacements(run):
