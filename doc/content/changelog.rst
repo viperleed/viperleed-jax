@@ -64,12 +64,14 @@ They are also in the code on GitHub before 17 December 2026, in addition to the
 versions given for each of them.
 
 .. note::
-   If the structure was changed after the reference calculation, e.g., by a
-   previous search, run a new reference calculation before the next search. A
-   search that starts from the old tensor files gives wrong results without an
-   error message: for changed positions with any setting, for changed
-   occupations or vibration amplitudes with ``recalc_ref_t_matrices True``. This
-   is not fixed yet.
+   If a new run starts from the tensor files of an earlier run, e.g., with
+   ``RUN = 3``, and the structure was changed in between, e.g., by the search of
+   that run, run a new reference calculation first. Otherwise the search starts
+   from the structure of the reference calculation and gives wrong results
+   without an error message: for changed positions with any setting, and for
+   changed vibration amplitudes or occupations with ``recalc_ref_t_matrices
+   True``. This is not fixed yet. Several search blocks in one run are not
+   affected.
 
 -  Positive *z* values in the DISPLACEMENTS file move atoms away from the bulk.
    Before, they moved atoms into the bulk, e.g., ``z = 0 0.2`` was searched from
@@ -101,22 +103,32 @@ versions given for each of them.
    that it needs were not installed.
 -  The search works with JAX 0.12. Before, it stopped with an error.
 -  More than one search in the same run works, e.g., with several search blocks
-   in the DISPLACEMENTS file. Before, the second search stopped with an error.
--  With several search blocks (or loops) and no reference calculation in
-   between, each block starts from the result of the previous one. Before, a
-   block was calculated from the reference structure, but its result was added
-   to that of the previous block, so the *R* factor and the written structure
-   did not belong together. There was no error message.
+   in the DISPLACEMENTS file, and each block starts from the result of the
+   previous one if there is no reference calculation in between. Before, the
+   second search stopped with an error in all versions from 0.8.0 to 0.10.0. In
+   the code on GitHub from 11 March 2026 on, it did not stop: a block was
+   calculated from the reference structure, but its result was added to that of
+   the previous block, so the *R* factor and the written structure did not belong
+   together. There was no error message. No released version is affected by this.
 -  Search blocks with only ``VIB_DELTA`` or ``OCC_DELTA``, or with a range for
    all vibration amplitudes, no longer stop with an error. The first of these
    failed since version 0.7.0.
 -  Offsets of vibration amplitudes for atoms without a range are used in the
-   calculation. Before, they were only written to the VIBROCC file.
+   calculation. Before, they were only written to the VIBROCC file, without an
+   error message, in all versions up to 0.10.0.
 -  Search offsets in the VIBROCC input file are used as the start of the
-   search. Before, they were ignored. The result of a search with a single
-   block can therefore change if VIBROCC contains search offsets.
+   search. Before, they were ignored, without an error message, in all versions up to 0.10.0. The result of a search
+   with a single block can therefore change if VIBROCC contains search offsets.
 -  Differences between the elements or atoms at one site are written to the
-   VIBROCC file as search offsets. Before, they were lost.
+   VIBROCC file as search offsets. Before, they were lost, without an error
+   message, in all versions up to 0.10.0.
+-  The direction of in-plane displacements is calculated more accurately. Before,
+   it could be wrong by a small angle if one in-plane component was tiny but not
+   zero, e.g., rounding errors of about 1e-16 Å left by a previous search block.
+   The *R* factor at the start of the next block then differed by about 1e-5.
+   There was no error message. All versions up to 0.10.0 are affected, but
+   normally by less than that, as in-plane displacements change by about 1e-8
+   relative.
 -  With two algorithms, the second one now starts from the best result of the
    first. Before, SLSQP could start from a different structure if CMA-ES was
    first and the ``precondition`` setting of :ref:`vlj_config` was on.
