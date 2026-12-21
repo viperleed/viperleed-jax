@@ -305,6 +305,14 @@ def test_different_atoms_at_one_site(run_mixed, hand_over):
     run_mixed.block('= GEO_DELTA\nCu_surf x = -0.1 0.1')
     _assert_same_point(run_mixed.at_center(), result)
 
+    # a second block replaces the offsets of the first
+    run_mixed.block('= VIB_DELTA\nCu_def L(2-3) = -0.03 0.03')
+    n_parameters = run_mixed.calculator.n_free_parameters
+    result = run_mixed.finish(np.linspace(0.8, 0.2, n_parameters))
+    vib_amps, occupations = run_mixed.written()
+    np.testing.assert_allclose(vib_amps, result[2], atol=1e-9)
+    np.testing.assert_allclose(occupations, result[3], atol=1e-9)
+
 
 def test_different_occupations_at_one_site(run_mixed):
     """Check the start from different occupations of atoms at one site."""
@@ -314,6 +322,12 @@ def test_different_occupations_at_one_site(run_mixed):
     np.testing.assert_allclose(occupations, result[3], atol=1e-9)
     run_mixed.block('= GEO_DELTA\nCu_surf x = -0.1 0.1')
     _assert_same_point(run_mixed.at_center(), result)
+
+    # a second block replaces the offsets of the first
+    run_mixed.block('= OCC_DELTA\nCu_def L(2) = Cu 0.5 0.8, Ni 0.5 0.2')
+    result = run_mixed.finish([0.5, 0.3, 0.7])
+    _, occupations = run_mixed.written()
+    np.testing.assert_allclose(occupations, result[3], atol=1e-9)
 
 
 def test_linked_after_different_displacements(run):
