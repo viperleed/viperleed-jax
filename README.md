@@ -1,20 +1,23 @@
 
 # `viperleed-jax`
 
-`viperleed-jax` is a plugin for the `viperleed.calc` Python package.
-The `viperleed.calc` repository is available under
-<https://github.com/viperleed/viperleed>
+`viperleed-jax` is a plugin for the `viperleed.calc` Python package. It
+computes tensor-LEED intensities on the fly with
+[JAX](https://docs.jax.dev), which allows gradient-based structure
+optimization and GPU acceleration. The `viperleed.calc` repository is
+available under <https://github.com/viperleed/viperleed>.
 
-ViPErLEED in a open-source package for quantitative low-energy electron
+ViPErLEED is an open-source package for quantitative low-energy electron
 diffraction [LEED-*I*(*V*)]. Information on all parts of the ViPErLEED project
 can be found at <https://www.viperleed.org>.
 
 ## Installation and use
-Install `viperleed-jax` in the same Python environment as `viperleed`
-(version 0.16.0 or later), e.g., with `python -m pip install viperleed-jax`.
-`viperleed` finds it automatically: `viperleed-jax` registers itself as a
-plugin via entry points (group `viperleed.plugins`). Plugins can be disabled
-with the `--no-plugins` command-line option of `viperleed`.
+`viperleed-jax` needs Python 3.11 or later. Install it in the same Python
+environment as `viperleed` (version 0.16.0 or later), e.g., with
+`python -m pip install viperleed-jax`. `viperleed` finds it automatically:
+`viperleed-jax` registers itself as a plugin via entry points (group
+`viperleed.plugins`). Plugins can be disabled with the `--no-plugins`
+command-line option of `viperleed`.
 
 `viperleed-jax` provides a search backend for `viperleed.calc`. Select it in
 the `PARAMETERS` file with
@@ -104,12 +107,10 @@ ignored with a warning). Each of them may be given on several lines.
 The values are stored in `rpars.backend_settings['viperleed-jax']` (see
 `viperleed_jax.plugin.parameters.get_settings`).
 
-## GPU support
-Note that, to make use of GPU acceleration, you need to install the appropriate
-`jaxlib` version. See https://docs.jax.dev/en/latest/installation.html
-for details. Make sure to select the correct architecture (e.g. NVIDIA vs AMD)
-and CUDA version (e.g. 12 vs 13) when installing `jaxlib`.
+For GPU support, see the documentation.
 
+## Documentation
+<https://www.viperleed.org/projects/viperleed-jax/>
 
 ## Reporting bugs
 The preferred method of contacting the developers is via GitHub issues.
