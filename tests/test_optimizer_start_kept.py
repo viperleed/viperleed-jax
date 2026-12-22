@@ -79,6 +79,11 @@ def test_tie_with_start_applies_start(algos, caplog):
     np.testing.assert_array_equal(result.best_x, _START)
     assert result.best_R == 1.0
     assert 'starting point is kept' in caplog.text
+    # The warning neither calls the start worse nor passes it off as
+    # the step's own result
+    assert 'ties with the start' in caplog.text
+    assert 'worse' not in caplog.text
+    assert 'TLOpt_0_' in caplog.text and '_history.npz' in caplog.text
     # The steps still hold the points that they evaluated
     assert any(len(res.x_history) for _, res in steps[:-1])
 
@@ -95,6 +100,9 @@ def test_start_kept_names_best_step(caplog):
     assert f'POSCAR_{tag}' in caplog.text
     assert f'VIBROCC_{tag}' in caplog.text
     assert 'step 0' in caplog.text
+    # A real loss, no tie: the step's structure is the worse one
+    assert 'worse structure' in caplog.text
+    assert 'ties with the start' not in caplog.text
 
 
 def test_gradient_first_unshifted_start_counts(caplog):

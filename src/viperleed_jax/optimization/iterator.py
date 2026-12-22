@@ -208,7 +208,9 @@ class OptimizerIterator:
         The names of the files that the warning mentions are the convention
         of the caller, which writes the best structure of each step as
         POSCAR_TLOpt_<step>_<optimizer name>_intermediate and
-        VIBROCC_TLOpt_<step>_<optimizer name>_intermediate.
+        VIBROCC_TLOpt_<step>_<optimizer name>_intermediate, and the points
+        it evaluated to TLOpt_<step>_<optimizer name>_history.npz. A step
+        that ties with the start has the start as its best structure.
         """
         self._start_yielded = True
         finite = [
@@ -220,11 +222,23 @@ class OptimizerIterator:
             tag = f'TLOpt_{i}_{name}_intermediate'
             msg = (
                 f'No optimization step improved on the starting point '
-                f'(R = {self._start_R:.4f}). The best R found was {best_R:.4f} '
-                f'(step {i}, {name}). The starting point is kept as the '
-                f'result. The worse structure is in the files POSCAR_{tag} '
-                f'and VIBROCC_{tag}.'
+                f'(R = {self._start_R:.4f}). '
             )
+            if best_R == self._start_R:
+                msg += (
+                    f'The best R found (step {i}, {name}) ties with the '
+                    'start. The starting point is kept as the result. The '
+                    f'files POSCAR_{tag} and VIBROCC_{tag} show the start; '
+                    f'the points that step {i} evaluated are in '
+                    f'TLOpt_{i}_{name}_history.npz.'
+                )
+            else:
+                msg += (
+                    f'The best R found was {best_R:.4f} (step {i}, {name}). '
+                    'The starting point is kept as the result. The worse '
+                    f'structure is in the files POSCAR_{tag} and '
+                    f'VIBROCC_{tag}.'
+                )
         else:
             msg = (
                 f'No optimization step returned a valid R factor. The '
