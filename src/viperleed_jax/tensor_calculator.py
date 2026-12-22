@@ -715,18 +715,6 @@ class TensorLEEDCalculator:
         # update V0r in rpars
         rpars.best_v0r = v0r
 
-        for atom in slab:
-            atom.storeOriState()
-        for site in slab.sitelist:
-            if site.oriState is None:
-                tmp = copy.deepcopy(site)
-                site.oriState = tmp
-
-        # update geometries just in case
-        slab.collapse_fractional_coordinates()
-        slab.update_cartesian_from_fractional()
-        slab.update_layer_coordinates()
-
         # convert to numpy arrays
         v0r = np.array(v0r)
         displacements = np.array(displacements)
