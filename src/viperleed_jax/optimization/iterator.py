@@ -239,8 +239,11 @@ class OptimizerIterator:
         """
         best_x = result.best_x
         if np.any((best_x < 0.0) | (best_x > 1.0)):
-            logger.warning('Optimization returned out-of-bounds values. They '
-                           'will be projected to bounds before proceeding.')
+            names = self._names_at_limits(best_x < 0.0, best_x > 1.0)
+            logger.warning(
+                f'Optimization returned out-of-bounds values: {names}. They '
+                'will be projected to bounds before proceeding.'
+            )
             # The R factor belongs to the clipped parameters, which are
             # the ones that get used.
             best_x = np.clip(best_x, 0.0, 1.0)
@@ -254,6 +257,12 @@ class OptimizerIterator:
 
         last_optimizer = self._done_optimizers[-1]
 
+        if isinstance(last_optimizer, optimization.optimizer.CMAESOptimizer):
+            near_low, near_high = best_x < 0.1, best_x > 0.9
+            if near_low.any() or near_high.any():
+                names = self._names_at_limits(near_low, near_high)
+                logger.warning(f'Parameter(s) close to the bounds: {names}')
+
         # store the parameter names from the calculator
         result.add_metadata(parameter_names=self.parameter_names)
 
@@ -263,6 +272,25 @@ class OptimizerIterator:
             logger.debug(
                 'Carrying over Cholesky factor from CMA-ES optimization.'
             )
+
+    def _names_at_limits(self, at_lower, at_upper, max_names=10):
+        """Return a one-line list of the parameters at the limits.
+
+        Parameters
+        ----------
+        at_lower, at_upper : numpy.ndarray
+            Boolean masks of the parameters at the lower/upper limit.
+        max_names : int, optional
+            Number of names to list before summarizing the rest.
+        """
+        entries = [f'{self.parameter_names[i]} (lower)'
+                   for i in np.flatnonzero(at_lower)]
+        entries += [f'{self.parameter_names[i]} (upper)'
+                    for i in np.flatnonzero(at_upper)]
+        if len(entries) > max_names:
+            n_more = len(entries) - max_names
+            entries = entries[:max_names] + [f'and {n_more} more']
+        return ', '.join(entries)
 
     def _get_cmaes_optimizer(self):
         logger.debug('Preparing CMA-ES optimizer.')

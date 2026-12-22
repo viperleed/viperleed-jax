@@ -577,12 +577,6 @@ class CMAESOptimizer(NonGradOptimizer):
                 )
                 break
 
-        # Warn if parameters are close to bounds
-        if (generation[fun_value.argmin()] < 0.1).any() or (
-            generation[fun_value.argmin()] > 0.9
-        ).any():
-            logger.warning('Parameter(s) close to the bounds!')
-
         # Create result object
         opt_history.mark_complete(
             message=termination_message,

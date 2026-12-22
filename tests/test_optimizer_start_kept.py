@@ -162,3 +162,57 @@ def test_gradient_step_after_worse_step_is_shifted():
                       and np.max(np.abs(x - _START)) <= 0.0011)
     np.testing.assert_allclose(np.abs(bfgs_start - _START), 0.001)
     np.testing.assert_array_equal(steps[-1][1].best_x, _START)
+
+
+def _process(best_x, names, optimizer_class, caplog):
+    """Run _process_result for a fake result and return the warnings."""
+    from viperleed_jax.optimization.optimizer import (  # noqa: PLC0415
+        CMAESOptimizer,
+    )
+    best_x = np.asarray(best_x, dtype=float)
+    iterator = _make_iterator(['CMAES'], target=np.full(len(best_x), 0.5),
+                              start=np.full(len(best_x), 0.5))
+    iterator.parameter_names = names
+    iterator._best_x, iterator._best_R = np.full(len(best_x), 0.5), 1.0
+    optimizer_class = optimizer_class or CMAESOptimizer
+    iterator._done_optimizers = [MagicMock(spec=optimizer_class)]
+    result = MagicMock(best_x=best_x, best_R=0.5)
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        iterator._process_result(result)
+    return [r.getMessage() for r in caplog.records]
+
+
+def test_close_to_bounds_names_parameters(caplog):
+    """The CMA-ES warning names the parameters and the limit."""
+    msgs = _process([0.05, 0.5, 0.95], ['a', 'b', 'c'], None, caplog)
+    assert msgs == ['Parameter(s) close to the bounds: a (lower), c (upper)']
+
+
+def test_no_close_to_bounds_warning(caplog):
+    """Parameters well inside the limits give no warning."""
+    assert _process([0.2, 0.5, 0.8], ['a', 'b', 'c'], None, caplog) == []
+
+
+def test_close_to_bounds_only_for_cmaes(caplog):
+    """Other optimizers do not give the CMA-ES warning."""
+    from viperleed_jax.optimization.optimizer import (  # noqa: PLC0415
+        SLSQPOptimizer,
+    )
+    assert _process([0.05, 0.5], ['a', 'b'], SLSQPOptimizer, caplog) == []
+
+
+def test_close_to_bounds_is_capped(caplog):
+    """Many parameters do not flood the log."""
+    n = 30
+    msgs = _process([0.0] * n, [f'p{i}' for i in range(n)], None, caplog)
+    assert len(msgs) == 1
+    assert 'p9 (lower), and 20 more' in msgs[0]
+    assert 'p10' not in msgs[0]
+
+
+def test_out_of_bounds_names_parameters(caplog):
+    """The out-of-limits warning names the parameters and the limit."""
+    msgs = _process([-0.2, 0.5, 1.3], ['a', 'b', 'c'], None, caplog)
+    assert len(msgs) == 2
+    assert 'out-of-bounds values: a (lower), c (upper).' in msgs[0]
+    assert msgs[1] == 'Parameter(s) close to the bounds: a (lower), c (upper)'
