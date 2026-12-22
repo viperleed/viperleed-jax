@@ -40,6 +40,17 @@ Changed
    yet. They now cause a clear error. Some of them were ignored before.
 -  Constraints that have no effect because the atoms are already linked cause a
    warning instead of an error.
+-  The result of CMA-ES is the best structure of all generations. Before, it was
+   the best one of the last ``convergence_gens`` generations only. The next
+   step starts from it. See :ref:`vlj_algo`.
+-  Each step of a search with two algorithms starts from the best structure so
+   far, including the starting structure, for which the *R* factor is now
+   calculated. If no step finds a better structure, the starting structure is
+   kept, and a warning names the ``*_intermediate`` files that contain the
+   results of each algorithm. See :ref:`vlj_algo`.
+-  The warnings about parameters close to the limits of their range and about
+   values outside of them name the parameters and the limit (#27,
+   viperleed/viperleed-jax#40).
 -  The progress of CMA-ES is written to the log file.
 -  The plots that show how the parameters depend on each other
    (``parameter_space_*.pdf``) are more compact.
@@ -52,6 +63,9 @@ Changed
 Added
 -----
 
+-  The L-BFGS-B algorithm can be selected with ``VLJ_ALGO = LBFGSB``, with the
+   ``grad`` setting. Unlike BFGS, it respects the limits of the parameter
+   ranges. It is recommended instead of BFGS. See :ref:`vlj_algo`.
 -  Directions in the DISPLACEMENTS file can be given relative to the unit-cell
    vectors, e.g., ``a``, ``b``, or ``ab[1 2]``, for ranges and offsets of atom
    positions. ``[1 2]`` is equivalent to ``ab[1 2]``.
@@ -135,8 +149,10 @@ versions given for each of them.
    first and the ``precondition`` setting of :ref:`vlj_config` was on.
 -  BFGS with gradients can be used in a search. Before, it stopped with an
    error.
--  Parameter values outside of their range are no longer used for the final
-   structure. They are set to the limit of the range.
+-  Parameter values outside of their range (possible with BFGS) are no longer
+   used for the final structure. They are set to the limit of the range, and the
+   *R* factor is calculated again for the structure at the limits. Before, the
+   reported *R* factor belonged to the values outside of the range.
 -  Beam intensities were wrong if the electron beam was not at normal incidence.
 -  The ranges for atom positions in the DISPLACEMENTS file could be wrong, also
    for atoms that are not linked to others. Three kinds of ranges were affected:

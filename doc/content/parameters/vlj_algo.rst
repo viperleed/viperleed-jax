@@ -15,15 +15,15 @@ options of each algorithm.
 
    ! Choose the algorithms
    VLJ_ALGO = CMAES          ! use only the CMA-ES algorithm
-   VLJ_ALGO = CMAES, BFGS    ! use CMA-ES first, then BFGS
+   VLJ_ALGO = CMAES, LBFGSB  ! use CMA-ES first, then L-BFGS-B
    VLJ_ALGO = SLSQP          ! use only the SLSQP algorithm
 
    ! Change the settings of an algorithm
    VLJ_ALGO CMAES = ftol 1e-4, gens 100, pop 50
    VLJ_ALGO SLSQP = grad False
 
-**Acceptable values**: Without a flag, one or two of ``BFGS``, ``CMAES``, and
-``SLSQP``, separated by commas. With the name of an algorithm as the flag, one
+**Acceptable values**: Without a flag, one or two of ``BFGS``, ``CMAES``,
+``LBFGSB``, and ``SLSQP``, separated by commas. With the name of an algorithm as the flag, one
 or more pairs of a setting and its value, separated by commas. The settings of
 each algorithm are listed below. Upper and lower case are equivalent.
 
@@ -34,11 +34,23 @@ the last value counts.
 If you give two algorithms, the optimization has two steps. The second
 algorithm starts from the best result of the first one. This way, you can
 combine the global search of CMA-ES with the local refinement of a
-gradient-based algorithm such as SLSQP or BFGS. The final result is the best
-one of both steps. See also the ``precondition`` setting of :ref:`vlj_config`,
+gradient-based algorithm such as SLSQP or L-BFGS-B. See also the ``precondition`` setting of :ref:`vlj_config`,
 which controls whether the second step also uses what CMA-ES has learned
 about the shape of the *R*-factor surface.
 
+Each step starts from the best structure found so far. Before the first step,
+``viperleed-jax`` calculates the *R* factor of the starting structure (the
+reference structure plus any offsets, with the inner potential from its
+pre-optimization). The result of the search is the best structure of all steps.
+If no step finds a better one than the start, the start is the result. The log
+file then contains a warning, and the result is listed as an additional step
+named ``start``. The warning names the ``POSCAR_TLOpt_<i>_<algorithm>_intermediate``
+and ``VIBROCC_TLOpt_<i>_<algorithm>_intermediate`` files, which contain the best
+structure that each algorithm found on its own, even if it is worse than the
+start.
+
+
+.. _vlj_algo_bfgs:
 
 BFGS
 ----
@@ -54,12 +66,13 @@ BFGS stops when the *R* factor changes by less than 10\ :sup:`−6` in one
 iteration, with either value of ``grad``.
 
 BFGS does not know about the limits of the parameter ranges and may leave
-them. In this case, the log file contains a warning, and the parameters are set
-to the closest limit for the final structure. The *R* factor is not calculated
-again for this structure: the *R* factor in the log file, which is also used to
-choose the best one of two steps, belongs to the values outside of the limits.
-Prefer :ref:`SLSQP<vlj_algo_slsqp>` if the best structure may be close to a
-limit.
+them. In this case, the log file contains a warning that names the parameters
+and the limits. The parameters are set to the closest limit, and the *R* factor
+is calculated again for the structure at the limits. The *R* factor of the
+result therefore belongs to the structure that is written. If BFGS ends far
+outside the limits, this *R* factor can be much worse than the one that BFGS
+reached. Prefer :ref:`L-BFGS-B<vlj_algo_lbfgsb>` or
+:ref:`SLSQP<vlj_algo_slsqp>`, which respect the limits.
 
 **Default**: VLJ_ALGO BFGS = grad True
 
@@ -96,8 +109,8 @@ The available settings are:
 -  ``convergence_gens``: The number of generations that are considered for the
    ``ftol`` criterion. An integer, 2 or larger. With 1, CMA-ES always stops
    after the first generation.
-   The result of CMA-ES is the best structure of the last ``convergence_gens``
-   generations. If an earlier generation contained a better one, it is not used.
+   The result of CMA-ES is the best structure of all generations, also if it
+   was found before the last ``convergence_gens`` generations.
    Alternative names: ``lookback``, ``lookback_gens``.
 
 -  ``ftol``: Convergence criterion on the *R* factor. The algorithm stops when
@@ -112,6 +125,33 @@ The available settings are:
 -  ``pop``: Population size, i.e., the number of samples per generation.
    A positive integer.
    Alternative names: ``population``, ``pop_size``.
+
+
+.. _vlj_algo_lbfgsb:
+
+LBFGSB
+------
+
+L-BFGS-B (limited-memory BFGS with bounds) is a local, gradient-based
+optimization algorithm like :ref:`BFGS<vlj_algo_bfgs>`, but it respects the
+limits of the parameter ranges. It is the recommended alternative to BFGS. In a
+test on Ag(100) after CMA-ES, it reached the same *R* factor as SLSQP (within
+10\ :sup:`−7`) with 11 to 14 *R*-factor evaluations. BFGS needed about three
+times as many, and ended outside of the limits. ``viperleed-jax`` uses the
+implementation in
+`SciPy <https://docs.scipy.org/doc/scipy/reference/optimize.minimize-lbfgsb.html>`__.
+L-BFGS-B stops when the *R* factor changes by less than 10\ :sup:`−8` in one
+iteration.
+
+**Default**: VLJ_ALGO LBFGSB = grad True
+
+The available setting is:
+
+-  ``grad``: Whether gradients are calculated with automatic differentiation.
+   ``True`` or ``False``. See the :ref:`note below<vlj_algo_grad>`. With
+   ``False``, the gradients are approximated with finite differences, which
+   needs about six times as many *R*-factor evaluations.
+   Alternative name: ``use_grad``.
 
 
 .. _vlj_algo_slsqp:
@@ -142,7 +182,7 @@ The available settings are:
 .. _vlj_algo_grad:
 
 .. note::
-   The ``grad`` setting of SLSQP and BFGS can change the speed of the
+   The ``grad`` setting of SLSQP, BFGS, and L-BFGS-B can change the speed of the
    optimization a lot. With ``grad True``, the gradients are calculated with
    automatic differentiation. This can be more efficient, but it may need much
    more memory, as intermediate results have to be stored. With
