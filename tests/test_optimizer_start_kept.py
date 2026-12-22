@@ -138,6 +138,30 @@ def test_later_step_starts_from_best_so_far():
     np.testing.assert_array_equal(slsqp.best_x, _START)
 
 
+@pytest.mark.parametrize('second', ('SLSQP', 'LBFGSB'))
+def test_next_step_starts_from_clipped_best_so_far(second):
+    """A step that beat the start hands its clipped best to the next one."""
+    target = np.array([1.4, 0.5])      # outside the limits
+    start = np.array([0.5, 0.5])
+    iterator = _make_iterator(['BFGS', second], target=target, start=start)
+    iterator.rpars.vlj_algo_settings['LBFGSB'] = {'grad': True}
+    first_calls = []
+    calc_R = iterator.calculator.R
+    iterator.calculator.R = lambda x: first_calls.append(x.copy()) or calc_R(x)
+    steps = iter(iterator)
+    _, first = next(steps)
+    n_first = len(first_calls)
+    np.testing.assert_allclose(first.best_x, [1.0, 0.5], atol=1e-3)
+    assert first.best_R < calc_R(start)
+    next(steps)
+    # The next step evaluates its starting point first: the clipped best
+    # of the first step, neither the start nor the unclipped point
+    second_start = first_calls[n_first]
+    np.testing.assert_array_equal(second_start, first.best_x)
+    assert np.all((second_start >= 0.0) & (second_start <= 1.0))
+    assert not np.array_equal(second_start, start)
+
+
 @pytest.mark.parametrize('grad', (True, False), ids=('grad', 'grad-free'))
 def test_bfgs_minimum_outside_limits(grad, caplog):
     """The R of the result belongs to the clipped parameters."""
