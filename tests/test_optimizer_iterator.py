@@ -33,3 +33,23 @@ def test_bfgs(grad):
     expected = opt.BFGSOptimizer if grad else opt.GradFreeBFGSOptimizer
     assert type(optimizer) is expected
     np.testing.assert_allclose(result.best_x, _TARGET, atol=1e-3)
+
+
+def test_cmaes_returns_best_of_all_generations():
+    """An early generation better than the last ones is the result."""
+    calls = []
+
+    def fun(x):
+        # The very first evaluation is the global best; all others are worse
+        calls.append(x)
+        return 0.0 if len(calls) == 1 else 1.0 + float(np.sum(x))
+
+    optimizer = opt.CMAESOptimizer(
+        fun=fun, n_generations=8, pop_size=4, convergence_gens=2,
+        ftol=1e-12,
+        )
+    result = optimizer(np.array([0.5, 0.5]))
+    assert result.best_R == 0.0
+    np.testing.assert_array_equal(result.best_x, calls[0])
+    assert result.R_history[-2:].min() > 0.0
+    assert result.metadata["convergence_generations"] == 2

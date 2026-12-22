@@ -145,45 +145,21 @@ class OptimizationHistory:
 
     @property
     def best_R(self):
-        """Smart retrieval of best R based on stored metadata."""
+        """Return the lowest R of all recorded steps (NaN if there is none)."""
         R = self.R_history
-
-        # Determine subset to look at
-        if 'convergence_generations' in self.metadata:
-            n = self.metadata['convergence_generations']
-            subset_R = R if not n else R[-n:]
-        else:
-            subset_R = R
-
-        # Handle NaNs (common in Gradient steps where R=None)
-        # We assume if all are NaN, return NaN
-        if np.all(np.isnan(subset_R)):
+        # Gradient steps may have R=None, stored as NaN
+        if np.all(np.isnan(R)):
             return np.nan
-
-        return np.nanmin(subset_R)
+        return np.nanmin(R)
 
     @property
     def best_x(self):
-        """Smart retrieval of best x based on stored metadata."""
-        R = self.R_history
-        x = self.x_history
-
-        if 'convergence_generations' in self.metadata:
-            n = self.metadata['convergence_generations']
-            if not n:
-                trunc_R, trunc_x = R, x
-            else:
-                trunc_R, trunc_x = R[-n:], x[-n:]
-        else:
-            trunc_R, trunc_x = R, x
-
-        # nanargmin is safer if there are NaNs (e.g. gradient steps)
-        # It flattens the array index
-        flat_idx = np.nanargmin(trunc_R)
-        # Unravel into (gen_idx, pop_idx)
-        idx = np.unravel_index(flat_idx, trunc_R.shape)
-
-        return trunc_x[idx]
+        """Return the parameters of the step with the lowest R."""
+        # nanargmin flattens the (gen_idx, pop_idx) index
+        idx = np.unravel_index(
+            np.nanargmin(self.R_history), self.R_history.shape
+        )
+        return self.x_history[idx]
 
     def expand_parameters(self, calculator):
         """
