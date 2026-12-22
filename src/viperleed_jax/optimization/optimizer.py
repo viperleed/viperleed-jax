@@ -729,7 +729,9 @@ class GradFreeSLSQPOptimizer(SciPyNonGradOptimizer):
     use_bounds = True
     jac_strategy = '2-point'
 
-    def __init__(self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs):
+    def __init__(
+        self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs
+    ):
         super().__init__(
             fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
         )
@@ -749,7 +751,9 @@ class GradFreeLBFGSBOptimizer(SciPyNonGradOptimizer):
     use_bounds = True
     jac_strategy = '2-point'
 
-    def __init__(self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs):
+    def __init__(
+        self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs
+    ):
         super().__init__(
             fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
         )
