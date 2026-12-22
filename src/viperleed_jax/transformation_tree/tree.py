@@ -664,6 +664,11 @@ class DisplacementTree(LinearTree):
                 'Tree must be finalized before getting reference values.'
             )
 
+    @property
+    def _raw_ref_values(self):
+        """Return what the transformers give for the reference values."""
+        return self.ref_calc_values
+
     def get_parameter_names(self):
         if not self.finalized:
             raise ValueError(
@@ -721,7 +726,7 @@ class DisplacementTree(LinearTree):
         pseudo_inverse = raw_trafo.pseudo_inverse()
 
         # get closest to the reference occupations
-        ref_parameters = pseudo_inverse(self.ref_calc_values)
+        ref_parameters = pseudo_inverse(self._raw_ref_values)
         leaf_values = self.__call__(ref_parameters)
 
         if np.sum(abs(leaf_values - self.ref_calc_values)) > EPS:

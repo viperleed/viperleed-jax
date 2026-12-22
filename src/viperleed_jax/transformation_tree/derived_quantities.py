@@ -173,7 +173,11 @@ class PropagatedQuantity(DerivedQuantitySingleTree):
         self.static_reference_nodes_values = np.array(
             [
                 transformer(np.full(transformer.in_dim, 0.5))
-                for transformer in transformers_to_static_reference_leaves
+                + leaf.starting_value
+                for leaf, transformer in zip(
+                    self.static_reference_nodes,
+                    transformers_to_static_reference_leaves,
+                )
             ]
         )
 

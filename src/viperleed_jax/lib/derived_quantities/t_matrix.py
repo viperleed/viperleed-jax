@@ -86,9 +86,13 @@ class TMatrix(LinearPropagatedQuantity):
 
     @property
     def static_t_matrix_inputs(self):
+        # NB: includes offsets
         return [
-            (node.site_element, node.ref_vib_amp)
-            for node in self.static_reference_nodes
+            (node.site_element, vib_amp.item())
+            for node, vib_amp in zip(
+                self.static_reference_nodes,
+                self.static_reference_nodes_values,
+            )
         ]
 
     @property
@@ -144,6 +148,9 @@ class TMatrix(LinearPropagatedQuantity):
     def _calculate_static_t_matrices(self, energies, batch_energies, max_l_max):
         # This is only done once - perform for maximum lmax and crop later
         energy_indices = jnp.arange(len(energies))
+        static_t_matrix_inputs = self.static_t_matrix_inputs
+        if not static_t_matrix_inputs:
+            return jnp.array([])
 
         # Outer loop: iterate over energy indices with batching
         def energy_fn(e_idx):
@@ -163,7 +170,7 @@ class TMatrix(LinearPropagatedQuantity):
             # This loop is over a typically small list so it shouldn't be a
             # bottleneck.
             return jnp.stack(
-                [compute_t(pair) for pair in self.static_t_matrix_inputs]
+                [compute_t(pair) for pair in static_t_matrix_inputs]
             )
 
         # Map over energies with the given batch size.

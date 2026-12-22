@@ -32,7 +32,7 @@ class OccLeafNode(AtomicLinearNode):
         dof = 1
         super().__init__(dof=dof, atom=atom)
         self._name = f'occ (At_{self.num},{self.site},{self.element})'
-        self.ref_occ = atom.atom.site.occ[self.element]
+        self.ref_occ = self.starting_value = atom.starting_occupation
         # self.occ_range = (0.0, 1.0)
 
 

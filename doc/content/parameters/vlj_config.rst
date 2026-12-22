@@ -79,9 +79,10 @@ The available settings are:
    the reference structure. This setting can therefore slightly change the
    amplitudes and the *R* factor.
 
-   ``True`` gives wrong results if a search starts from existing tensor files,
+   ``True`` gives wrong results if a new run starts from existing tensor files,
    and the occupations or vibration amplitudes were changed after the reference
-   calculation. Run a new reference calculation in this case.
+   calculation, e.g., by a search in an earlier run. Run a new reference
+   calculation in this case. Several search blocks in one run are not affected.
 
    **Default**: ``False``. Alternative name: ``recalc``.
 

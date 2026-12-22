@@ -41,6 +41,43 @@ class Atom:
     def element(self):
         return self.site_element.element
 
+    # With no reference calculation in between, a search block starts from
+    # the result of the previous one. There are two ways how the slab can
+    # hold this result: as positions, vibration amplitudes, and occupations
+    # that differ from oriState, the state of the reference calculation, or
+    # as offsets, after slab.restoreOriState(). In both cases, the offsets
+    # also hold the differences between elements or atoms at one site. The
+    # offsets from VIBROCC count as a previous result, too.
+
+    @property
+    def starting_displacement(self):
+        """Displacement from the reference calculation at the start.
+
+        In Angstrom and LEED coordinates (z, x, y), positive z into
+        the bulk.
+        """
+        # Same coordinates as cartpos: (x, y, z), positive z into the bulk
+        displacement = np.zeros(3)
+        if self.atom.oriState is not None:
+            change = self.atom.pos - self.atom.oriState.pos
+            change -= np.round(change)  # atoms may move to another cell
+            displacement += self.atom.slab.ucell @ change
+            displacement[2] *= -1
+        displacement += self.atom.offset_geo.get(self.element, 0.0)
+        return displacement[[2, 0, 1]]
+
+    @property
+    def starting_vib_amp(self):
+        """Vibration amplitude at the start, including the offset."""
+        offset = self.atom.offset_vib.get(self.element, 0.0)
+        return self.atom.site.vibamp[self.element] + offset
+
+    @property
+    def starting_occupation(self):
+        """Occupation at the start, including the offset."""
+        offset = self.atom.offset_occ.get(self.element, 0.0)
+        return self.atom.site.occ[self.element] + offset
+
     def __repr__(self):
         return (
             f'BaseScatterer(num={self.num}, layer={self.layer}, '

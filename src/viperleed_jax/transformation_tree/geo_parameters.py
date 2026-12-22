@@ -32,6 +32,7 @@ class GeoLeafNode(AtomicLinearNode):
         dof = 3
         super().__init__(dof=dof, atom=atom)
         self.symrefm = atom.atom.symrefm
+        self.starting_value = atom.starting_displacement
         self._name = f'#{self.num} ({self.element})'
 
 
@@ -257,19 +258,27 @@ class GeoTree(DisplacementTree):
         )
 
     def _post_process_values(self, raw_values):
-        # reshape to (n_atoms, 3)
-        return super()._post_process_values(raw_values).reshape(-1, 3)
+        # reshape to (n_atoms, 3), and add the result of the previous block
+        displacements = super()._post_process_values(raw_values)
+        return displacements.reshape(-1, 3) + self.ref_calc_values
 
     def is_centered(self):
         """Check if the geometric tree is centered."""
         super().is_centered()
         mid_range_displacements = self(np.array([0.5] * self.root.dof))
-        return np.sum(np.abs(mid_range_displacements)) < EPS
+        return (
+            np.sum(np.abs(mid_range_displacements - self.ref_calc_values))
+            < EPS
+        )
 
     @property
     def ref_calc_values(self):
-        """Return the reference calculation values for all leaves."""
-        return np.array([[0.0, 0.0, 0.0] for leaf in self.leaves])
+        """Return the displacements at the start, i.e., at zero change."""
+        return np.array([leaf.starting_value for leaf in self.leaves])
+
+    @property
+    def _raw_ref_values(self):
+        return np.zeros_like(self.ref_calc_values)
 
     def _parameter_name(self, leaf, test_array):
         # perform sanity checks
