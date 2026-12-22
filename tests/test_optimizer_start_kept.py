@@ -96,13 +96,16 @@ def test_tie_with_start_applies_start(algos, caplog):
 
 def test_start_kept_names_best_step(caplog):
     """The warning names the step with the lowest R, not the last one."""
-    iterator = _make_iterator(['CMAES', 'BFGS'])
+    # BFGS, starting 0.001 from the minimum, gets closer than CMA-ES
+    iterator = _make_iterator(['BFGS', 'CMAES'])
     with caplog.at_level(logging.WARNING, logger=_LOGGER):
         steps = list(iterator)
-    best_i = int(np.argmin([res.best_R for _, res in steps[:-1]]))
-    name = steps[best_i][0].name
-    assert f'POSCAR_TLOpt_{best_i}_{name}_intermediate' in caplog.text
-    assert f'VIBROCC_TLOpt_{best_i}_{name}_intermediate' in caplog.text
+    (bfgs, bfgs_result), (_, cmaes_result), _ = steps
+    assert 0.0 < bfgs_result.best_R < cmaes_result.best_R
+    tag = f'TLOpt_0_{bfgs.name}_intermediate'
+    assert f'POSCAR_{tag}' in caplog.text
+    assert f'VIBROCC_{tag}' in caplog.text
+    assert 'step 0' in caplog.text
 
 
 def test_gradient_first_unshifted_start_counts(caplog):
