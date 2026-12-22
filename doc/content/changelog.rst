@@ -50,6 +50,8 @@ Changed
    results of each algorithm. See :ref:`vlj_algo`.
 -  The warnings about parameters close to the limits of their range and about
    values outside of them name the parameters and the limit (#27).
+-  The ``use_symmetry`` setting of :ref:`vlj_config` is no longer marked as
+   experimental: a test shows that the amplitudes agree with and without it.
 -  The progress of CMA-ES is written to the log file.
 -  The plots that show how the parameters depend on each other
    (``parameter_space_*.pdf``) are more compact.
