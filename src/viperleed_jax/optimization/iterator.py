@@ -50,6 +50,7 @@ class OptimizerIterator:
             'CMAES': self._get_cmaes_optimizer,
             'SLSQP': self._get_slsqp_optimizer,
             'BFGS': self._get_bfgs_optimizer,
+            'LBFGSB': self._get_lbfgsb_optimizer,
         }
 
         if starting_x is not None:
@@ -329,6 +330,21 @@ class OptimizerIterator:
                 cholesky=self.cholesky,
             )
         return optimization.optimizer.GradFreeBFGSOptimizer(
+            fun=self.calculator.R,
+            cholesky=self.cholesky,
+        )
+
+    def _get_lbfgsb_optimizer(self):
+        logger.debug('Preparing L-BFGS-B optimizer.')
+        # Callers that predate L-BFGS-B give no settings: use gradients
+        settings = self.rpars.vlj_algo_settings.get('LBFGSB', {})
+        if settings.get('grad', True):
+            return optimization.optimizer.LBFGSBOptimizer(
+                fun=self.calculator.R,
+                grad=self.calculator.grad_R,
+                cholesky=self.cholesky,
+            )
+        return optimization.optimizer.GradFreeLBFGSBOptimizer(
             fun=self.calculator.R,
             cholesky=self.cholesky,
         )

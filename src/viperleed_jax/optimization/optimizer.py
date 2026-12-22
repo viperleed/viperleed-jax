@@ -372,6 +372,7 @@ class LBFGSBOptimizer(SciPyGradOptimizer):
     """
 
     method = 'L-BFGS-B'
+    use_bounds = True
     combined_fun_and_grad = True
 
     def __init__(
@@ -381,7 +382,7 @@ class LBFGSBOptimizer(SciPyGradOptimizer):
         fun_and_grad=None,
         bounds=None,
         grad_damp_factor=None,  # deprecated, no effect
-        ftol=1e-5,
+        ftol=1e-8,
         **kwargs,
     ):
         super().__init__(
@@ -741,6 +742,11 @@ class GradFreeLBFGSBOptimizer(SciPyNonGradOptimizer):
     method = 'L-BFGS-B'
     use_bounds = True
     jac_strategy = '2-point'
+
+    def __init__(self, fun, bounds=None, cholesky=None, ftol=1e-8, **kwargs):
+        super().__init__(
+            fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
+        )
 
 
 class PowellOptimizer(SciPyNonGradOptimizer):
