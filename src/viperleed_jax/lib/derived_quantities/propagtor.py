@@ -68,6 +68,40 @@ def _shares_starting_displacement(node):
     )
 
 
+def _orthogonal_in_plane_operation(operation, atol=1e-8):
+    """Return the orthogonal operation that acts like `operation`.
+
+    Orthogonal operations are returned unchanged. A projection (singular
+    values 1 and 0), which links atoms sitting on a mirror line, is replaced
+    by its orthogonal polar factor.
+
+    Parameters
+    ----------
+    operation : numpy.ndarray, shape (2, 2)
+        The in-plane operation.
+    atol : float, optional
+        Tolerance for the singular values.
+
+    Returns
+    -------
+    numpy.ndarray, shape (2, 2)
+
+    Raises
+    ------
+    ValueError
+        If `operation` is singular but not a projection.
+    """
+    if abs(np.linalg.det(operation)) > atol:
+        return operation
+    u, singular_values, vt = np.linalg.svd(operation)
+    if not np.allclose(singular_values, (1.0, 0.0), rtol=0, atol=atol):
+        raise ValueError(
+            'A singular in-plane symmetry operation must be a projection '
+            f'(singular values 1 and 0), got {singular_values}.'
+        )
+    return u @ vt
+
+
 class Propagators(LinearPropagatedQuantity):
     def __init__(
         self,
@@ -165,9 +199,19 @@ class Propagators(LinearPropagatedQuantity):
         # the parameter tree, whereas propagators are calculated for
         # displacements in atomic_units, which flip y. In that frame an
         # operation R reads F @ R @ F, with F = diag(1, -1).
+        #
+        # An operation of rank 1 links atoms sitting on a mirror line. The
+        # reference displacement of such an atom lies in the row space of the
+        # operation, where it agrees with its orthogonal polar factor. The
+        # factor is used instead, since the phases are valid only for
+        # orthogonal operations. (F is orthogonal, so the polar factor
+        # commutes with the conjugation.)
         flip_y = np.diag([1.0, -1.0])
         ops = [
-            symmetry_operations(self.max_l_max, flip_y @ plane_sym_op @ flip_y)
+            symmetry_operations(
+                self.max_l_max,
+                flip_y @ _orthogonal_in_plane_operation(plane_sym_op) @ flip_y,
+            )
             for plane_sym_op in self.propagator_plane_symmetry_operations
         ]
         symmetry_tensors = np.array([op[0] for op in ops])

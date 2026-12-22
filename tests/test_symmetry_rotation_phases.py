@@ -27,6 +27,7 @@ from viperleed_jax.atom_basis import AtomBasis
 from viperleed_jax.lib.derived_quantities.propagtor import (
     PropagatorContext,
     Propagators,
+    _orthogonal_in_plane_operation,
 )
 from viperleed_jax.lib.math import spherical_harmonics_components
 from viperleed_jax.lib.tensor_leed.propagator import (
@@ -151,12 +152,7 @@ def fixture_p3m1_with_and_without_symmetry(state_pt_111_10x10_te, tmp_path):
     (
         'rotation',
         'mirror',
-        pytest.param(
-            'projection',
-            marks=pytest.mark.xfail(
-                reason='Projections do not map propagators exactly (#43)'
-            ),
-        ),
+        'projection',
     ),
 )
 def test_symmetry_linked_atoms_match_explicit_propagators(
@@ -174,3 +170,26 @@ def test_symmetry_linked_atoms_match_explicit_propagators(
         rtol=_RTOL,
         atol=_ATOL * scale,
     )
+
+
+def test_orthogonal_operations_are_unchanged():
+    """Rotations and mirrors pass through the polar step."""
+    mirror = np.array([[0.0, 1.0], [1.0, 0.0]])
+    assert _orthogonal_in_plane_operation(mirror) is mirror
+
+
+def test_projection_is_replaced_by_polar_factor():
+    """A rank-1 projection becomes orthogonal and agrees on its row space."""
+    direction = np.array([np.cos(0.3), np.sin(0.3)])
+    projection = np.outer(direction, direction)
+    orthogonal = _orthogonal_in_plane_operation(projection)
+    np.testing.assert_allclose(orthogonal @ orthogonal.T, np.eye(2), atol=1e-12)
+    np.testing.assert_allclose(
+        orthogonal @ direction, projection @ direction, atol=1e-12
+    )
+
+
+def test_singular_non_projection_raises():
+    """A singular operation that is not a projection is rejected."""
+    with pytest.raises(ValueError, match='projection'):
+        _orthogonal_in_plane_operation(np.array([[2.0, 0.0], [0.0, 0.0]]))

@@ -99,7 +99,7 @@ def symmetry_operations(l_max, plane_symmetry_operation):
     dense_mpp = dense_mp_2d - dense_m_2d
 
     plane_symmetry_det = np.linalg.det(plane_symmetry_operation)
-    if abs(plane_symmetry_det) - 1 > 1e-8:
+    if abs(abs(plane_symmetry_det) - 1) > 1e-8:
         raise ValueError(
             'The determinant of the plane symmetry operation '
             'matrix must be 1 or -1.'
