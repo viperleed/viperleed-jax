@@ -49,8 +49,7 @@ Changed
    kept, and a warning names the ``*_intermediate`` files that contain the
    results of each algorithm. See :ref:`vlj_algo`.
 -  The warnings about parameters close to the limits of their range and about
-   values outside of them name the parameters and the limit (#27,
-   viperleed/viperleed-jax#40).
+   values outside of them name the parameters and the limit (#27).
 -  The progress of CMA-ES is written to the log file.
 -  The plots that show how the parameters depend on each other
    (``parameter_space_*.pdf``) are more compact.
@@ -65,7 +64,7 @@ Added
 
 -  The L-BFGS-B algorithm can be selected with ``VLJ_ALGO = LBFGSB``, with the
    ``grad`` setting. Unlike BFGS, it respects the limits of the parameter
-   ranges. It is recommended instead of BFGS. See :ref:`vlj_algo`.
+   ranges. It is recommended instead of BFGS (#40). See :ref:`vlj_algo`.
 -  Directions in the DISPLACEMENTS file can be given relative to the unit-cell
    vectors, e.g., ``a``, ``b``, or ``ab[1 2]``, for ranges and offsets of atom
    positions. ``[1 2]`` is equivalent to ``ab[1 2]``.
