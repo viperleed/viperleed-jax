@@ -91,6 +91,16 @@ class OptimizationHistory:
         """Add arbitrary metadata entries."""
         self.metadata.update(kwargs)
 
+    def select_result(self, x, R):
+        """Make (x, R) the best structure, instead of the best recorded step.
+
+        Used for a structure that was not recorded as a step, e.g., the
+        parameters of the best step after being projected to the bounds.
+        The selection is stored in the metadata, hence it is kept in files.
+        """
+        self.metadata['selected_x'] = np.array(x, dtype=float)
+        self.metadata['selected_R'] = float(R)
+
     # --- Analysis Phase (Properties) ---
 
     @property
@@ -145,7 +155,13 @@ class OptimizationHistory:
 
     @property
     def best_R(self):
-        """Return the lowest R of all recorded steps (NaN if there is none)."""
+        """Return the R of the best structure (NaN if there is none).
+
+        This is the lowest R of all recorded steps, unless a result was
+        selected explicitly (see `select_result`).
+        """
+        if 'selected_R' in self.metadata:
+            return float(self.metadata['selected_R'])
         R = self.R_history
         # Gradient steps may have R=None, stored as NaN
         if np.all(np.isnan(R)):
@@ -154,7 +170,13 @@ class OptimizationHistory:
 
     @property
     def best_x(self):
-        """Return the parameters of the step with the lowest R."""
+        """Return the parameters of the best structure.
+
+        These are the parameters of the step with the lowest R, unless a
+        result was selected explicitly (see `select_result`).
+        """
+        if 'selected_x' in self.metadata:
+            return np.asarray(self.metadata['selected_x'])
         # nanargmin flattens the (gen_idx, pop_idx) index
         idx = np.unravel_index(
             np.nanargmin(self.R_history), self.R_history.shape

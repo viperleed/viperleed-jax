@@ -3,15 +3,27 @@
 __authors__ = ('Alexandra Mia Imre (@alexmiame)',)
 __created__ = '2025-07-04'
 
+from types import SimpleNamespace
+
 import numpy as np
 from viperleed.calc import LOGGER as logger
 
 from viperleed_jax import optimization
+from viperleed_jax.analysis.optimization_history import OptimizationHistory
 from viperleed_jax.utils import get_best_v0r_on_grid
 
 
 class OptimizerIterator:
-    """An iterator for managing multiple optimization algorithms in sequence."""
+    """An iterator for managing multiple optimization algorithms in sequence.
+
+    Each step yields (optimizer, result). Every result keeps the best
+    structure of its own optimizer. Later steps start from the best structure
+    found so far, which can be the starting point itself.
+    If no step ends with an R factor below the one of the starting point, one
+    more pair is yielded after the last step: its optimizer is named 'start',
+    and its result is the starting point alone. A caller that takes the
+    result with the lowest R therefore keeps the starting point.
+    """
 
     def __init__(self, rpars, calculator, starting_x=None):
         """
@@ -26,6 +38,13 @@ class OptimizerIterator:
         self._cholesky = None # default to None
         self._upcoming_optimizers = self.rpars.VLJ_ALGO.copy()
         self._done_optimizers = []
+        self._unshifted_start = None
+        self._start_R = None   # evaluated when the first step runs
+        self._best_x = None    # best structure so far, includes the start
+        self._best_R = None
+        # (name, best_R) of each step that was run
+        self._steps = []
+        self._start_yielded = False
 
         self._DISPATCH = {
             'CMAES': self._get_cmaes_optimizer,
@@ -35,6 +54,7 @@ class OptimizerIterator:
 
         if starting_x is not None:
             self.set_x(starting_x)
+            self._unshifted_start = self._current_x.copy()
         else:
             # If no starting point is provided, use the suggested starting point
             # based on the first optimizer in the sequence.
@@ -89,6 +109,19 @@ class OptimizerIterator:
         return self._cholesky
 
     @property
+    def unshifted_starting_point(self):
+        """Return the reference point (with the preoptimized V0r)."""
+        if self._unshifted_start is None:
+            center = self.calculator.parameter_space.reference_parameters()
+            if self.rpars.VLJ_CONFIG['preoptimize_v0r']:
+                best_v0r_param = get_best_v0r_on_grid(
+                    self.calculator, parameters=center
+                )
+                center = np.concatenate([best_v0r_param, center[1:]])
+            self._unshifted_start = np.array(center, dtype=float)
+        return self._unshifted_start.copy()
+
+    @property
     def suggested_starting_point(self):
         """Return a suggested starting point for the iterator.
 
@@ -101,13 +134,7 @@ class OptimizerIterator:
         reference point.
         """
         first_optimizer = self._DISPATCH[self._upcoming_optimizers[0]]()
-        center = self.calculator.parameter_space.reference_parameters()
-        if self.rpars.VLJ_CONFIG['preoptimize_v0r']:
-            best_v0r_param = get_best_v0r_on_grid(
-                self.calculator, parameters=center
-            )
-            center = np.concatenate([best_v0r_param, center[1:]])
-
+        center = self.unshifted_starting_point
         if isinstance(first_optimizer, optimization.optimizer.GradOptimizer):
             # apply a small perturbation to the reference point
             pattern = np.array([0.001, -0.001])
@@ -129,7 +156,17 @@ class OptimizerIterator:
             StopIteration: If there are no more optimizers to iterate over.
         """
         if not self._upcoming_optimizers:
-            raise StopIteration
+            if self._start_yielded or self._steps_improved_on_start():
+                raise StopIteration
+            return self._keep_start()
+
+        if self._start_R is None:
+            # The starting point is a candidate, too
+            # (a NaN R counts as infinite)
+            self._best_x = self.unshifted_starting_point
+            self._start_R = self._best_R = np.nan_to_num(
+                float(self.calculator.R(self._best_x)), nan=np.inf
+            )
 
         # get the next optimizer from the list
         optimizer_name = self._upcoming_optimizers.pop(0)
@@ -143,6 +180,47 @@ class OptimizerIterator:
 
         return optimizer, result
 
+    def _steps_improved_on_start(self):
+        """Return whether any step ended below the R of the start."""
+        return any(R < self._start_R for _, R in self._steps)
+
+    def _keep_start(self):
+        """Warn, and return the pair for keeping the starting point.
+
+        The names of the files that the warning mentions are the convention
+        of the caller, which writes the best structure of each step as
+        POSCAR_TLOpt_<step>_<optimizer name>_intermediate and
+        VIBROCC_TLOpt_<step>_<optimizer name>_intermediate.
+        """
+        self._start_yielded = True
+        finite = [
+            (R, i) for i, (_, R) in enumerate(self._steps) if not np.isnan(R)
+        ]
+        if finite:
+            best_R, i = min(finite)
+            name = self._steps[i][0]
+            tag = f'TLOpt_{i}_{name}_intermediate'
+            msg = (
+                f'No optimization step improved on the starting point '
+                f'(R = {self._start_R:.4f}). The best R found was {best_R:.4f} '
+                f'(step {i}, {name}). The starting point is kept as the '
+                f'result. The worse structure is in the files POSCAR_{tag} '
+                f'and VIBROCC_{tag}.'
+            )
+        else:
+            msg = (
+                f'No optimization step returned a valid R factor. The '
+                f'starting point (R = {self._start_R:.4f}) is kept as the '
+                f'result.'
+            )
+        logger.warning(msg)
+
+        history = OptimizationHistory(algorithm='start')
+        history.add_step(self.unshifted_starting_point, R=self._start_R)
+        history.mark_complete(message='Starting point kept.')
+        history.add_metadata(parameter_names=self.parameter_names)
+        return SimpleNamespace(name='start'), history
+
 
     def _process_result(self, result):
         """
@@ -150,11 +228,20 @@ class OptimizerIterator:
         any values are outside the bounds, they will be projected to the
         bounds.
         """
-        # update the parameter vector for the next optimizer
-        if np.any((result.best_x < 0.0) | (result.best_x > 1.0)):
+        best_x = result.best_x
+        if np.any((best_x < 0.0) | (best_x > 1.0)):
             logger.warning('Optimization returned out-of-bounds values. They '
                            'will be projected to bounds before proceeding.')
-        self._current_x = np.clip(result.best_x, 0.0, 1.0)
+            # The R factor belongs to the clipped parameters, which are
+            # the ones that get used.
+            best_x = np.clip(best_x, 0.0, 1.0)
+            result.select_result(best_x, self.calculator.R(best_x))
+
+        # the next optimizer starts from the best structure so far
+        self._steps.append((self._done_optimizers[-1].name, result.best_R))
+        if result.best_R < self._best_R:
+            self._best_x, self._best_R = best_x, result.best_R
+        self._current_x = self._best_x.copy()
 
         last_optimizer = self._done_optimizers[-1]
 

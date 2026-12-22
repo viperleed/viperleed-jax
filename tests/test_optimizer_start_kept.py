@@ -1,0 +1,149 @@
+"""Tests for keeping the start and the limits in OptimizerIterator."""
+
+__authors__ = ('Florian Kraushofer (@fkraushofer)',)
+__created__ = '2026-12-22'
+
+import logging
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import numpy as np
+import pytest
+
+from viperleed_jax.analysis.optimization_history import OptimizationHistory
+from viperleed_jax.optimization.iterator import OptimizerIterator
+
+_START = np.array([0.4, 0.7])
+_LOGGER = 'viperleed.calc'
+
+
+def _make_iterator(algos, target=_START, grad=True, start=_START):
+    """Return an iterator for the R factor |x - target|^2."""
+    rpars = SimpleNamespace(
+        VLJ_ALGO=list(algos),
+        VLJ_CONFIG={'precondition': False, 'preoptimize_v0r': False},
+        vlj_algo_settings={
+            'CMAES': {'max_gens': 6, 'pop': 6, 'ftol': 1e-3,
+                      'convergence_gens': 2},
+            'SLSQP': {'grad': grad},
+            'BFGS': {'grad': grad},
+        },
+        LOG_LEVEL=20,
+    )
+    calculator = MagicMock()
+    calculator.n_free_parameters = len(target)
+    calculator.parameter_space.get_parameter_names.return_value = ['a', 'b']
+    calculator.parameter_space.reference_parameters.return_value = start.copy()
+    calculator.R = lambda x: float(np.sum((x - target)**2))
+    calculator.grad_R = lambda x: 2 * (x - target)
+    return OptimizerIterator(rpars, calculator)
+
+
+def _hook_choice(steps):
+    """Return the (optimizer, result) that the caller picks: lowest R."""
+    chosen, chosen_R = None, np.inf
+    for optimizer, result in steps:
+        R = np.nan_to_num(result.best_R, nan=np.inf)
+        if chosen is None or R < chosen_R:
+            chosen, chosen_R = (optimizer, result), R
+    return chosen
+
+
+@pytest.mark.parametrize(
+    'algos',
+    (['CMAES'], ['SLSQP'], ['BFGS'], ['CMAES', 'SLSQP']),
+    ids='-'.join,
+)
+@pytest.mark.parametrize('grad', (True, False), ids=('grad', 'grad-free'))
+def test_start_kept(algos, grad, caplog):
+    """If the minimum is the start, the start is the result."""
+    iterator = _make_iterator(algos, grad=grad)
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        steps = list(iterator)
+    assert len(steps) == len(algos) + 1
+    optimizer, result = _hook_choice(steps)
+    np.testing.assert_array_equal(result.best_x, _START)
+    assert result.best_R == 0.0
+    warnings = [r.getMessage() for r in caplog.records
+                if 'starting point is kept' in r.getMessage()]
+    assert len(warnings) == 1
+    # The warning names the files of the best step that was not applied
+    assert 'POSCAR_TLOpt_' in warnings[0]
+    assert 'VIBROCC_TLOpt_' in warnings[0]
+    # The steps keep the best of their own optimizers
+    for _, res in steps[:-1]:
+        assert res.best_R == np.nanmin(res.R_history)
+    assert steps[-1][0].name == 'start'
+
+
+def test_start_kept_names_best_step(caplog):
+    """The warning names the step with the lowest R, not the last one."""
+    iterator = _make_iterator(['CMAES', 'BFGS'])
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        steps = list(iterator)
+    best_i = int(np.argmin([res.best_R for _, res in steps[:-1]]))
+    name = steps[best_i][0].name
+    assert f'POSCAR_TLOpt_{best_i}_{name}_intermediate' in caplog.text
+    assert f'VIBROCC_TLOpt_{best_i}_{name}_intermediate' in caplog.text
+
+
+def test_gradient_first_unshifted_start_counts(caplog):
+    """The 0.001 shifted point of a gradient step is worse than the start."""
+    iterator = _make_iterator(['BFGS'])
+    shifted = iterator.suggested_starting_point
+    assert not np.array_equal(shifted, _START)
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        steps = list(iterator)
+    (_, bfgs_result), (_, start_result) = steps
+    assert bfgs_result.best_R > 0.0
+    np.testing.assert_array_equal(_hook_choice(steps)[1].best_x, _START)
+    np.testing.assert_array_equal(start_result.best_x, _START)
+    assert 'starting point is kept' in caplog.text
+
+
+def test_improvement_yields_no_extra_step(caplog):
+    """No extra step and no warning if a step beats the start."""
+    iterator = _make_iterator(['SLSQP'], target=np.array([0.2, 0.5]))
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        steps = list(iterator)
+    assert len(steps) == 1
+    assert steps[0][1].best_R < 1e-6
+    assert 'kept' not in caplog.text
+
+
+def test_later_step_starts_from_best_so_far():
+    """After a worse step, the next one starts from the start."""
+    iterator = _make_iterator(['CMAES', 'SLSQP'])
+    (_, cma), (_, slsqp), _ = list(iterator)
+    assert cma.best_R > 0.0
+    # SLSQP did not leave the start (minimum there), as it began there
+    np.testing.assert_array_equal(slsqp.best_x, _START)
+
+
+@pytest.mark.parametrize('grad', (True, False), ids=('grad', 'grad-free'))
+def test_bfgs_minimum_outside_limits(grad, caplog):
+    """The R of the result belongs to the clipped parameters."""
+    target = np.array([1.4, 0.5])
+    iterator = _make_iterator(['BFGS'], target=target, grad=grad,
+                              start=np.array([0.5, 0.5]))
+    calc_R = iterator.calculator.R
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        steps = list(iterator)
+    (_, result), = steps
+    assert np.all((result.best_x >= 0.0) & (result.best_x <= 1.0))
+    assert result.best_R == calc_R(result.best_x)
+    np.testing.assert_allclose(result.best_x, [1.0, 0.5], atol=1e-3)
+    if grad:    # BFGS has no limits: the lowest R it found is outside
+        assert 'out-of-bounds' in caplog.text
+        assert result.best_R > np.nanmin(result.R_history)
+
+
+def test_selected_result_survives_file(tmp_path):
+    """The selected result is stored in the history file."""
+    history = OptimizationHistory()
+    history.add_step([1.2, 0.5], R=0.0)
+    history.select_result([1.0, 0.5], 0.04)
+    history.write_to_file(tmp_path / 'h.npz')
+    loaded = OptimizationHistory.load_from_file(tmp_path / 'h.npz')
+    np.testing.assert_array_equal(loaded.best_x, [1.0, 0.5])
+    assert loaded.best_R == 0.04
