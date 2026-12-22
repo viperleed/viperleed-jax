@@ -3,6 +3,7 @@
 __authors__ = ('Florian Kraushofer (@fkraushofer)',)
 __created__ = '2026-11-26'
 
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -86,16 +87,21 @@ def _quadratic_iterator(algos, target, settings, **kwargs):
     (([0.3, 0.6], [0.3, 0.6]), ([1.4, 0.6], [1.0, 0.6])),
     ids=('inside', 'outside'),
 )
-def test_lbfgsb(algos, grad, target, expected):
+def test_lbfgsb(algos, grad, target, expected, caplog):
     """L-BFGS-B finds the minimum, or its projection onto the limits."""
     iterator = _quadratic_iterator(
         algos, np.array(target), {'LBFGSB': {'grad': grad}},
         starting_x=[0.5, 0.5],
     )
-    steps = list(iterator)
+    with caplog.at_level(logging.WARNING, logger='viperleed.calc'):
+        steps = list(iterator)
     optimizer, result = steps[-1]
     expected_type = opt.LBFGSBOptimizer if grad else opt.GradFreeLBFGSBOptimizer
     assert type(optimizer) is expected_type
+    # The limits are respected throughout, not only clipped afterwards
+    assert np.all(result.x_history >= 0.0)
+    assert np.all(result.x_history <= 1.0)
+    assert 'out-of-bounds' not in caplog.text
     assert np.all(result.best_x >= 0.0)
     assert np.all(result.best_x <= 1.0)
     np.testing.assert_allclose(result.best_x, expected, atol=1e-3)
