@@ -5,7 +5,7 @@ __created__ = '2026-12-22'
 
 import logging
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -17,11 +17,12 @@ _START = np.array([0.4, 0.7])
 _LOGGER = 'viperleed.calc'
 
 
-def _make_iterator(algos, target=_START, grad=True, start=_START):
+def _make_iterator(algos, target=_START, grad=True, start=_START,
+                   preoptimize_v0r=False):
     """Return an iterator for the R factor |x - target|^2."""
     rpars = SimpleNamespace(
         VLJ_ALGO=list(algos),
-        VLJ_CONFIG={'precondition': False, 'preoptimize_v0r': False},
+        VLJ_CONFIG={'precondition': False, 'preoptimize_v0r': preoptimize_v0r},
         vlj_algo_settings={
             'CMAES': {'max_gens': 6, 'pop': 6, 'ftol': 1e-3,
                       'convergence_gens': 2},
@@ -120,6 +121,31 @@ def test_gradient_first_unshifted_start_counts(caplog):
     np.testing.assert_array_equal(_hook_choice(steps)[1].best_x, _START)
     np.testing.assert_array_equal(start_result.best_x, _START)
     assert 'starting point is kept' in caplog.text
+
+
+def test_preoptimized_v0r_belongs_to_the_start():
+    """The kept start carries the V0r found by the grid search."""
+    v0r = 0.8
+    target = np.array([v0r, _START[1]])      # the minimum is the start
+    with patch('viperleed_jax.optimization.iterator.get_best_v0r_on_grid',
+               return_value=np.array([v0r])):
+        iterator = _make_iterator(['CMAES'], target=target,
+                                  preoptimize_v0r=True)
+    steps = list(iterator)
+    assert steps[-1][0].name == 'start'
+    np.testing.assert_array_equal(steps[-1][1].best_x, target)
+    np.testing.assert_array_equal(_hook_choice(steps)[1].best_x, target)
+
+
+def test_set_x_does_not_move_the_start():
+    """set_x only changes where the next step starts, not the start."""
+    iterator = _make_iterator(['CMAES'])
+    new_x = np.array([0.1, 0.2])
+    iterator.set_x(new_x)
+    np.testing.assert_array_equal(iterator.current_x, new_x)
+    np.testing.assert_array_equal(iterator.unshifted_starting_point, _START)
+    steps = list(iterator)
+    np.testing.assert_array_equal(_hook_choice(steps)[1].best_x, _START)
 
 
 def test_improvement_yields_no_extra_step(caplog):
@@ -253,6 +279,17 @@ def test_close_to_bounds_is_capped(caplog):
     assert len(msgs) == 1
     assert 'p9 (lower), and 20 more' in msgs[0]
     assert 'p10' not in msgs[0]
+
+
+def test_names_at_limits_keep_both_limits(caplog):
+    """The cap on the names does not hide a whole limit."""
+    n_lower = 12
+    names = [f'p{i}' for i in range(n_lower + 1)]
+    msgs = _process([-0.1] * n_lower + [1.1], names, None, caplog)
+    assert 'p12 (upper)' in msgs[0]
+    assert 'p8 (lower)' in msgs[0]
+    assert 'p9 (lower)' not in msgs[0]
+    assert 'and 3 more' in msgs[0]
 
 
 def test_out_of_bounds_names_parameters(caplog):

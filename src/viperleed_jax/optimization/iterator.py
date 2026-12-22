@@ -12,6 +12,8 @@ from viperleed_jax import optimization
 from viperleed_jax.analysis.optimization_history import OptimizationHistory
 from viperleed_jax.utils import get_best_v0r_on_grid
 
+_MAX_NAMES_AT_LIMITS = 10  # parameter names listed in a warning
+
 
 class OptimizerIterator:
     """An iterator for managing multiple optimization algorithms in sequence.
@@ -73,7 +75,11 @@ class OptimizerIterator:
             raise ValueError(msg)
 
     def set_x(self, x):
-        """Set the parameter vector used as input for the next optimization."""
+        """Set the parameter vector used as input for the next optimization.
+
+        This does not change the starting point that is kept if no
+        step improves on it: that stays at the reference point.
+        """
         try:
             x = np.asarray(x, dtype=float)
         except ValueError as e:
@@ -282,23 +288,29 @@ class OptimizerIterator:
                 'Carrying over Cholesky factor from CMA-ES optimization.'
             )
 
-    def _names_at_limits(self, at_lower, at_upper, max_names=10):
+    def _names_at_limits(self, at_lower, at_upper):
         """Return a one-line list of the parameters at the limits.
+
+        At most _MAX_NAMES_AT_LIMITS names are listed, and the rest is
+        summarized. If both limits have names, each of them is listed
+        with at least one.
 
         Parameters
         ----------
         at_lower, at_upper : numpy.ndarray
             Boolean masks of the parameters at the lower/upper limit.
-        max_names : int, optional
-            Number of names to list before summarizing the rest.
         """
-        entries = [f'{self.parameter_names[i]} (lower)'
-                   for i in np.flatnonzero(at_lower)]
-        entries += [f'{self.parameter_names[i]} (upper)'
-                    for i in np.flatnonzero(at_upper)]
-        if len(entries) > max_names:
-            n_more = len(entries) - max_names
-            entries = entries[:max_names] + [f'and {n_more} more']
+        cap = _MAX_NAMES_AT_LIMITS
+        lower = [f'{self.parameter_names[i]} (lower)'
+                 for i in np.flatnonzero(at_lower)]
+        upper = [f'{self.parameter_names[i]} (upper)'
+                 for i in np.flatnonzero(at_upper)]
+        n_upper = min(len(upper), max(cap - len(lower), cap // 2))
+        n_lower = min(len(lower), cap - n_upper)
+        entries = lower[:n_lower] + upper[:n_upper]
+        n_more = len(lower) + len(upper) - len(entries)
+        if n_more:
+            entries.append(f'and {n_more} more')
         return ', '.join(entries)
 
     def _get_cmaes_optimizer(self):
