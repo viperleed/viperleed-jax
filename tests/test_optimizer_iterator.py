@@ -3,12 +3,14 @@
 __authors__ = ('Florian Kraushofer (@fkraushofer)',)
 __created__ = '2026-11-26'
 
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
 
+from tests.optimizer_helpers import quadratic_iterator
 from viperleed_jax.optimization import optimizer as opt
 from viperleed_jax.optimization.iterator import OptimizerIterator
 
@@ -33,3 +35,62 @@ def test_bfgs(grad):
     expected = opt.BFGSOptimizer if grad else opt.GradFreeBFGSOptimizer
     assert type(optimizer) is expected
     np.testing.assert_allclose(result.best_x, _TARGET, atol=1e-3)
+
+
+def test_cmaes_returns_best_of_all_generations():
+    """An early generation better than the last ones is the result."""
+    calls = []
+
+    def fun(x):
+        # The very first evaluation is the global best; all others are worse
+        calls.append(x)
+        return 0.0 if len(calls) == 1 else 1.0 + float(np.sum(x))
+
+    optimizer = opt.CMAESOptimizer(
+        fun=fun, n_generations=8, pop_size=4, convergence_gens=2,
+        ftol=1e-12,
+        )
+    result = optimizer(np.array([0.5, 0.5]))
+    assert result.best_R == 0.0
+    np.testing.assert_array_equal(result.best_x, calls[0])
+    assert result.R_history[-2:].min() > 0.0
+    assert result.metadata["convergence_generations"] == 2
+
+
+@pytest.mark.parametrize('algos', (['LBFGSB'], ['CMAES', 'LBFGSB']),
+                         ids='-'.join)
+@pytest.mark.parametrize('grad', (True, False), ids=('grad', 'grad-free'))
+@pytest.mark.parametrize(
+    'target, expected',
+    (([0.3, 0.6], [0.3, 0.6]), ([1.4, 0.6], [1.0, 0.6])),
+    ids=('inside', 'outside'),
+)
+def test_lbfgsb(algos, grad, target, expected, caplog):
+    """L-BFGS-B finds the minimum, or its projection onto the limits."""
+    iterator = quadratic_iterator(
+        algos, np.array(target), {'LBFGSB': {'grad': grad}},
+        starting_x=[0.5, 0.5],
+    )
+    with caplog.at_level(logging.WARNING, logger='viperleed.calc'):
+        steps = list(iterator)
+    optimizer, result = steps[-1]
+    expected_type = opt.LBFGSBOptimizer if grad else opt.GradFreeLBFGSBOptimizer
+    assert type(optimizer) is expected_type
+    # The limits are respected throughout, not only clipped afterwards
+    assert np.all(result.x_history >= 0.0)
+    assert np.all(result.x_history <= 1.0)
+    assert 'out-of-bounds' not in caplog.text
+    assert np.all(result.best_x >= 0.0)
+    assert np.all(result.best_x <= 1.0)
+    np.testing.assert_allclose(result.best_x, expected, atol=1e-3)
+
+
+def test_lbfgsb_without_settings_uses_defaults():
+    """Without 'LBFGSB' settings, gradients and the default ftol are used."""
+    iterator = quadratic_iterator(
+        ['LBFGSB'], np.array([0.3, 0.6]), {}, starting_x=[0.5, 0.5],
+    )
+    (optimizer, result), = iterator
+    assert type(optimizer) is opt.LBFGSBOptimizer
+    assert optimizer.options['ftol'] == opt._LOCAL_FTOL
+    np.testing.assert_allclose(result.best_x, [0.3, 0.6], atol=1e-3)

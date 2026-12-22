@@ -27,7 +27,7 @@ _SLSQP = optimization.optimizer.GradFreeSLSQPOptimizer
 
 
 def test_optimizer_chain(monkeypatch):
-    """Check that a CMAES -> SLSQP chain hands the clipped result on."""
+    """Check that a CMAES -> SLSQP chain hands the best point so far on."""
     # Set up rpars and the calculator as calc/vlj/search.py does
     state = run_viperleed_initialization(_DATA_PATH)
     slab, rpars = state.slab, state.rpars
@@ -84,11 +84,15 @@ def test_optimizer_chain(monkeypatch):
         assert result.best_x.shape == (n_params,)
         assert np.isfinite(result.best_R)
         assert 0 <= result.best_R <= 2
-    # each optimizer starts from the (clipped) best point of the previous
+    # each optimizer starts from the best point so far: the (clipped)
+    # best of the previous step, or the start if that was not better
     cmaes_result = results[0][1]
-    np.testing.assert_allclose(
-        start_points[1][1], np.clip(cmaes_result.best_x, 0.0, 1.0)
-    )
+    start = iterator.unshifted_starting_point
+    if cmaes_result.best_R < float(calculator.R(start)):
+        expected_x0 = np.clip(cmaes_result.best_x, 0.0, 1.0)
+    else:
+        expected_x0 = start
+    np.testing.assert_allclose(start_points[1][1], expected_x0)
     assert np.all((start_points[1][1] >= 0) & (start_points[1][1] <= 1))
     # SLSQP is preconditioned with the CMA-ES Cholesky factor
     assert cmaes_result.cholesky is not None

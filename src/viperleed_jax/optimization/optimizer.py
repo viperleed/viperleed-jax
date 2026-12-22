@@ -25,6 +25,8 @@ from viperleed.calc.lib.time_utils import ExpiringTimer
 
 from viperleed_jax.analysis.optimization_history import OptimizationHistory
 
+_LOCAL_FTOL = 1e-8  # default ftol of the local (SLSQP, L-BFGS-B) optimizers
+
 
 class EarlyStopper:
     """Helper class to enforce the ftol condition."""
@@ -362,16 +364,19 @@ class LBFGSBOptimizer(SciPyGradOptimizer):
             having a lot function calls without the gradient (e.g., in SLSQP).
         bounds: Since the parameters are normalized, all bounds are by default
             set to [0,1].
-        ftol: Convergence condition that sets a lower limit on the difference
-            in function value between two iterations. A higher value has been
-            shown to lead to a faster termination without significantly
-            changing the R factor. It can even be set to 1e-6 for a faster
-            convergence, but this slightly worsens the R factor.
+        ftol: Convergence condition that sets a lower limit on the relative
+            reduction in function value between two iterations. The default
+            is the same as for SLSQP. On the Ag(100) test system, 1e-5 to
+            1e-9 all end at the SLSQP result within 1e-6 in R, with 11 to
+            14 function and gradient evaluations after CMA-ES. A small
+            value is safer on an ill-conditioned R factor, where a large
+            ftol can stop far from the minimum.
         maxiter: Maximal number of iterations for the algorithm. Usually, the
             algorithm stops earlier due to convergence.
     """
 
     method = 'L-BFGS-B'
+    use_bounds = True
     combined_fun_and_grad = True
 
     def __init__(
@@ -381,7 +386,7 @@ class LBFGSBOptimizer(SciPyGradOptimizer):
         fun_and_grad=None,
         bounds=None,
         grad_damp_factor=None,  # deprecated, no effect
-        ftol=1e-5,
+        ftol=_LOCAL_FTOL,
         **kwargs,
     ):
         super().__init__(
@@ -430,7 +435,7 @@ class SLSQPOptimizer(SciPyGradOptimizer):
         fun_and_grad=None,
         bounds=None,
         grad_damp_factor=None,  # deprecated, no effect
-        ftol=1e-8,
+        ftol=_LOCAL_FTOL,
         **kwargs,
     ):
         super().__init__(
@@ -576,12 +581,6 @@ class CMAESOptimizer(NonGradOptimizer):
                     f'Evolution terminated early at generation {g}.'
                 )
                 break
-
-        # Warn if parameters are close to bounds
-        if (generation[fun_value.argmin()] < 0.1).any() or (
-            generation[fun_value.argmin()] > 0.9
-        ).any():
-            logger.warning('Parameter(s) close to the bounds!')
 
         # Create result object
         opt_history.mark_complete(
@@ -730,7 +729,9 @@ class GradFreeSLSQPOptimizer(SciPyNonGradOptimizer):
     use_bounds = True
     jac_strategy = '2-point'
 
-    def __init__(self, fun, bounds=None, cholesky=None, ftol=1e-8, **kwargs):
+    def __init__(
+        self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs
+    ):
         super().__init__(
             fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
         )
@@ -744,9 +745,18 @@ class GradFreeBFGSOptimizer(SciPyNonGradOptimizer):
 
 
 class GradFreeLBFGSBOptimizer(SciPyNonGradOptimizer):
+    """L-BFGS-B with finite-difference gradients. See LBFGSBOptimizer."""
+
     method = 'L-BFGS-B'
     use_bounds = True
     jac_strategy = '2-point'
+
+    def __init__(
+        self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs
+    ):
+        super().__init__(
+            fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
+        )
 
 
 class PowellOptimizer(SciPyNonGradOptimizer):

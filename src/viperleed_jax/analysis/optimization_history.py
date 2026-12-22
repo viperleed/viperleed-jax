@@ -91,6 +91,16 @@ class OptimizationHistory:
         """Add arbitrary metadata entries."""
         self.metadata.update(kwargs)
 
+    def select_result(self, x, R):
+        """Make (x, R) the best structure, instead of the best recorded step.
+
+        Used for a structure that was not recorded as a step, e.g., the
+        parameters of the best step after being projected to the bounds.
+        The selection is stored in the metadata, hence it is kept in files.
+        """
+        self.metadata['selected_x'] = np.array(x, dtype=float)
+        self.metadata['selected_R'] = float(R)
+
     # --- Analysis Phase (Properties) ---
 
     @property
@@ -145,45 +155,33 @@ class OptimizationHistory:
 
     @property
     def best_R(self):
-        """Smart retrieval of best R based on stored metadata."""
+        """Return the R of the best structure (NaN if there is none).
+
+        This is the lowest R of all recorded steps, unless a result was
+        selected explicitly (see `select_result`).
+        """
+        if 'selected_R' in self.metadata:
+            return float(self.metadata['selected_R'])
         R = self.R_history
-
-        # Determine subset to look at
-        if 'convergence_generations' in self.metadata:
-            n = self.metadata['convergence_generations']
-            subset_R = R if not n else R[-n:]
-        else:
-            subset_R = R
-
-        # Handle NaNs (common in Gradient steps where R=None)
-        # We assume if all are NaN, return NaN
-        if np.all(np.isnan(subset_R)):
+        # Gradient steps may have R=None, stored as NaN
+        if np.all(np.isnan(R)):
             return np.nan
-
-        return np.nanmin(subset_R)
+        return np.nanmin(R)
 
     @property
     def best_x(self):
-        """Smart retrieval of best x based on stored metadata."""
-        R = self.R_history
-        x = self.x_history
+        """Return the parameters of the best structure.
 
-        if 'convergence_generations' in self.metadata:
-            n = self.metadata['convergence_generations']
-            if not n:
-                trunc_R, trunc_x = R, x
-            else:
-                trunc_R, trunc_x = R[-n:], x[-n:]
-        else:
-            trunc_R, trunc_x = R, x
-
-        # nanargmin is safer if there are NaNs (e.g. gradient steps)
-        # It flattens the array index
-        flat_idx = np.nanargmin(trunc_R)
-        # Unravel into (gen_idx, pop_idx)
-        idx = np.unravel_index(flat_idx, trunc_R.shape)
-
-        return trunc_x[idx]
+        These are the parameters of the step with the lowest R, unless a
+        result was selected explicitly (see `select_result`).
+        """
+        if 'selected_x' in self.metadata:
+            return np.asarray(self.metadata['selected_x'])
+        # nanargmin flattens the (gen_idx, pop_idx) index
+        idx = np.unravel_index(
+            np.nanargmin(self.R_history), self.R_history.shape
+        )
+        return self.x_history[idx]
 
     def expand_parameters(self, calculator):
         """

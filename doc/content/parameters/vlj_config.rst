@@ -101,4 +101,11 @@ The available settings are:
    makes use of the symmetry of the slab. ``True`` or ``False``. This can make
    the calculation much faster.
 
+   Experimental for slabs with rotations other than 180° or with mirrors that
+   are not along *x*, e.g., p3m1 or p4m: for atoms that are related by such an
+   operation, the propagators, and thus the results, can be wrong. Use
+   ``use_symmetry False`` for these slabs. A test shows that the amplitudes
+   agree with and without ``use_symmetry`` for 180° rotations and mirrors
+   along *x*.
+
    **Default**: ``True``. Alternative name: ``symmetry``.
