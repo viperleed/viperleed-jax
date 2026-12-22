@@ -136,13 +136,14 @@ class OptimizerIterator:
         first_optimizer = self._DISPATCH[self._upcoming_optimizers[0]]()
         center = self.unshifted_starting_point
         if isinstance(first_optimizer, optimization.optimizer.GradOptimizer):
-            # apply a small perturbation to the reference point
-            pattern = np.array([0.001, -0.001])
-            offset = np.tile(
-                pattern, self.calculator.n_free_parameters // 2 + 1
-            )
-            center += offset[: self.calculator.n_free_parameters]
+            center = self._shifted(center)
         return center
+
+    def _shifted(self, x):
+        """Return x with the small perturbation for gradient optimizers."""
+        pattern = np.array([0.001, -0.001])
+        offset = np.tile(pattern, self.calculator.n_free_parameters // 2 + 1)
+        return x + offset[: self.calculator.n_free_parameters]
 
     def __iter__(self):
         """Return the iterator object itself."""
@@ -174,7 +175,15 @@ class OptimizerIterator:
 
         # run the optimizer with the current parameter vector
         logger.debug(f'Running optimizer: {optimizer_name}.')
-        result = optimizer(self._current_x)
+        x0 = self._current_x
+        if (
+            self._steps
+            and isinstance(optimizer, optimization.optimizer.GradOptimizer)
+            and np.array_equal(x0, self.unshifted_starting_point)
+        ):
+            # Gradients at the reference point can be degenerate
+            x0 = self._shifted(x0)
+        result = optimizer(x0)
         self._done_optimizers.append(optimizer)
         self._process_result(result)
 

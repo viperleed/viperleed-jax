@@ -147,3 +147,18 @@ def test_selected_result_survives_file(tmp_path):
     loaded = OptimizationHistory.load_from_file(tmp_path / 'h.npz')
     np.testing.assert_array_equal(loaded.best_x, [1.0, 0.5])
     assert loaded.best_R == 0.04
+
+
+def test_gradient_step_after_worse_step_is_shifted():
+    """A gradient step that would start at the start is shifted."""
+    iterator = _make_iterator(['CMAES', 'BFGS'])
+    starts = []
+    calc_R = iterator.calculator.R
+    iterator.calculator.R = lambda x: starts.append(x.copy()) or calc_R(x)
+    steps = list(iterator)
+    assert steps[-1][0].name == 'start'
+    # The first evaluation of the BFGS step is its starting point
+    bfgs_start = next(x for x in starts[-200:] if not np.array_equal(x, _START)
+                      and np.max(np.abs(x - _START)) <= 0.0011)
+    np.testing.assert_allclose(np.abs(bfgs_start - _START), 0.001)
+    np.testing.assert_array_equal(steps[-1][1].best_x, _START)
