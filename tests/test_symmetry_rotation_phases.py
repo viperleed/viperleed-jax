@@ -8,6 +8,10 @@ symmetry-equivalent atom follows from that of the inequivalent one. The
 reference here is the propagator of the rotated displacement, calculated
 directly. A complex conjugate of the phases corresponds to the inverse
 rotation and must be detected.
+
+The in-plane operations that PropagatorContext takes from the parameter tree
+are checked on a p3m1 slab, whose symmetry-linked atoms are related by
+120-degree rotations and mirrors.
 """
 
 __authors__ = ('Florian Kraushofer (@fkraushofer)',)
@@ -17,14 +21,20 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from viperleed.calc.files.new_displacements.file import DisplacementsFile
 
+from viperleed_jax.atom_basis import AtomBasis
+from viperleed_jax.lib.derived_quantities.propagtor import (
+    PropagatorContext,
+    Propagators,
+)
 from viperleed_jax.lib.math import spherical_harmonics_components
-from viperleed_jax.lib.derived_quantities.propagtor import PropagatorContext
 from viperleed_jax.lib.tensor_leed.propagator import (
     calc_propagator,
     calculate_propagators,
     symmetry_operations,
 )
+from viperleed_jax.parameter_space import ParameterSpace
 
 jax.config.update('jax_enable_x64', True)
 
@@ -79,3 +89,98 @@ def test_rotation_phases_match_direct_propagator(angle):
         result[0], _propagator(_DISPLACEMENT), atol=_ATOL
     )
     np.testing.assert_allclose(result[1], _propagator(rotated), atol=_ATOL)
+
+
+_N_ENERGIES = 2
+_RTOL = 1e-8
+_ATOL = 1e-12  # relative to the largest element of the array
+_ALL_FREE = '== SEARCH all\n = GEO_DELTA\n  * L(1-3) xyz = -0.1 0.1 0.01\n'
+
+
+def _operation_class(operation):
+    """Return the class of a 2x2 in-plane operation."""
+    det = round(np.linalg.det(operation))
+    if det == 1:
+        return 'identity' if np.allclose(operation, np.eye(2)) else 'rotation'
+    return {-1: 'mirror', 0: 'projection'}[det]
+
+
+@pytest.fixture(name='p3m1_with_and_without_symmetry')
+def fixture_p3m1_with_and_without_symmetry(state_pt_111_10x10_te, tmp_path):
+    """Return operation classes and propagators with and without symmetry.
+
+    All atoms of the p3m1 slab are freely displaced. The propagators have
+    shape (energies, atoms, lm, lm), and atom i has operation classes[i].
+    """
+    disp_file_path = tmp_path / 'DISPLACEMENTS'
+    disp_file_path.write_text(_ALL_FREE)
+    disp_file = DisplacementsFile()
+    disp_file.read(disp_file_path)
+    space = ParameterSpace(
+        AtomBasis(state_pt_111_10x10_te.slab), state_pt_111_10x10_te.rpars
+    )
+    space.apply_search_segment(disp_file.next(0.9))
+    propagators = Propagators(
+        space,
+        kappa=np.linspace(1.1, 1.3, _N_ENERGIES),
+        energies=np.arange(_N_ENERGIES, dtype=float),
+        batch_energies=1,
+        batch_atoms=1,
+        max_l_max=_L_MAX,
+        use_symmetry=True,
+    )
+    classes = np.array(
+        [
+            _operation_class(op)
+            for op in propagators.leaf_plane_symmetry_operations
+        ]
+    )
+    rng = np.random.default_rng(0)
+    geo_params = jnp.asarray(
+        rng.uniform(0.1, 0.9, size=space.n_param_split[1])
+    )
+    energy_ids = list(range(_N_ENERGIES))
+    with_symmetry = np.asarray(propagators(geo_params, energy_ids))
+    propagators.use_symmetry = False
+    without_symmetry = np.asarray(propagators(geo_params, energy_ids))
+    return classes, with_symmetry, without_symmetry
+
+
+@pytest.mark.parametrize(
+    'operation_class',
+    (
+        pytest.param(
+            'rotation',
+            marks=pytest.mark.xfail(
+                reason='Tree operations lack the y flip of atomic_units (#43)'
+            ),
+        ),
+        pytest.param(
+            'mirror',
+            marks=pytest.mark.xfail(
+                reason='Tree operations lack the y flip of atomic_units (#43)'
+            ),
+        ),
+        pytest.param(
+            'projection',
+            marks=pytest.mark.xfail(
+                reason='Projections do not map propagators exactly (#43)'
+            ),
+        ),
+    ),
+)
+def test_symmetry_linked_atoms_match_explicit_propagators(
+    p3m1_with_and_without_symmetry, operation_class
+):
+    """Symmetry-mapped propagators equal explicitly calculated ones."""
+    classes, with_symmetry, without_symmetry = p3m1_with_and_without_symmetry
+    atoms = np.flatnonzero(classes == operation_class)
+    assert len(atoms) > 0, f'no atom linked by a {operation_class}'
+
+    scale = np.abs(without_symmetry).max()
+    np.testing.assert_allclose(
+        with_symmetry[:, atoms],
+        without_symmetry[:, atoms],
+        rtol=_RTOL,
+        atol=_ATOL * scale,
+    )
