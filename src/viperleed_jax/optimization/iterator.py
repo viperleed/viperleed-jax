@@ -13,6 +13,8 @@ from viperleed_jax.analysis.optimization_history import OptimizationHistory
 from viperleed_jax.utils import get_best_v0r_on_grid
 
 _MAX_NAMES_AT_LIMITS = 10  # parameter names listed in a warning
+# normalized values that count as close to a bound after CMA-ES
+_NEAR_LOWER, _NEAR_UPPER = 0.1, 0.9
 
 
 class OptimizerIterator:
@@ -264,16 +266,16 @@ class OptimizerIterator:
             result.select_result(start_x, self._start_R)
             best_x = start_x
 
+        last_optimizer = self._done_optimizers[-1]
+
         # the next optimizer starts from the best structure so far
-        self._steps.append((self._done_optimizers[-1].name, result.best_R))
+        self._steps.append((last_optimizer.name, result.best_R))
         if result.best_R < self._best_R:
             self._best_x, self._best_R = best_x, result.best_R
         self._current_x = self._best_x.copy()
 
-        last_optimizer = self._done_optimizers[-1]
-
         if isinstance(last_optimizer, optimization.optimizer.CMAESOptimizer):
-            near_low, near_high = best_x < 0.1, best_x > 0.9
+            near_low, near_high = best_x < _NEAR_LOWER, best_x > _NEAR_UPPER
             if near_low.any() or near_high.any():
                 names = self._names_at_limits(near_low, near_high)
                 logger.warning(f'Parameter(s) close to the bounds: {names}')
@@ -356,7 +358,7 @@ class OptimizerIterator:
 
     def _get_lbfgsb_optimizer(self):
         logger.debug('Preparing L-BFGS-B optimizer.')
-        # Callers that predate L-BFGS-B give no settings: use gradients
+        # Callers without L-BFGS-B settings: use the defaults
         settings = self.rpars.vlj_algo_settings.get('LBFGSB', {})
         if settings.get('grad', True):
             return optimization.optimizer.LBFGSBOptimizer(

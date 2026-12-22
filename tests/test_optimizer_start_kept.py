@@ -4,14 +4,13 @@ __authors__ = ('Florian Kraushofer (@fkraushofer)',)
 __created__ = '2026-12-22'
 
 import logging
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
 
+from tests.optimizer_helpers import quadratic_iterator
 from viperleed_jax.analysis.optimization_history import OptimizationHistory
-from viperleed_jax.optimization.iterator import OptimizerIterator
 
 _START = np.array([0.4, 0.7])
 _LOGGER = 'viperleed.calc'
@@ -20,24 +19,13 @@ _LOGGER = 'viperleed.calc'
 def _make_iterator(algos, target=_START, grad=True, start=_START,
                    preoptimize_v0r=False):
     """Return an iterator for the R factor |x - target|^2."""
-    rpars = SimpleNamespace(
-        VLJ_ALGO=list(algos),
-        VLJ_CONFIG={'precondition': False, 'preoptimize_v0r': preoptimize_v0r},
-        vlj_algo_settings={
-            'CMAES': {'max_gens': 6, 'pop': 6, 'ftol': 1e-3,
-                      'convergence_gens': 2},
-            'SLSQP': {'grad': grad},
-            'BFGS': {'grad': grad},
-        },
-        LOG_LEVEL=20,
+    return quadratic_iterator(
+        algos, target,
+        {'SLSQP': {'grad': grad}, 'BFGS': {'grad': grad}},
+        cmaes_settings={'max_gens': 6, 'pop': 6, 'ftol': 1e-3,
+                        'convergence_gens': 2},
+        start=start, precondition=False, preoptimize_v0r=preoptimize_v0r,
     )
-    calculator = MagicMock()
-    calculator.n_free_parameters = len(target)
-    calculator.parameter_space.get_parameter_names.return_value = ['a', 'b']
-    calculator.parameter_space.reference_parameters.return_value = start.copy()
-    calculator.R = lambda x: float(np.sum((x - target)**2))
-    calculator.grad_R = lambda x: 2 * (x - target)
-    return OptimizerIterator(rpars, calculator)
 
 
 def _hook_choice(steps):

@@ -25,6 +25,8 @@ from viperleed.calc.lib.time_utils import ExpiringTimer
 
 from viperleed_jax.analysis.optimization_history import OptimizationHistory
 
+_LOCAL_FTOL = 1e-8  # default ftol of the local (SLSQP, L-BFGS-B) optimizers
+
 
 class EarlyStopper:
     """Helper class to enforce the ftol condition."""
@@ -366,10 +368,9 @@ class LBFGSBOptimizer(SciPyGradOptimizer):
             reduction in function value between two iterations. The default
             is the same as for SLSQP. On the Ag(100) test system, 1e-5 to
             1e-9 all end at the SLSQP result within 1e-6 in R, with 11 to
-            14 function and gradient evaluations after CMA-ES. The smaller
-            value costs two more evaluations but is safer on an
-            ill-conditioned R factor, where a large ftol can stop far from
-            the minimum.
+            14 function and gradient evaluations after CMA-ES. A small
+            value is safer on an ill-conditioned R factor, where a large
+            ftol can stop far from the minimum.
         maxiter: Maximal number of iterations for the algorithm. Usually, the
             algorithm stops earlier due to convergence.
     """
@@ -385,7 +386,7 @@ class LBFGSBOptimizer(SciPyGradOptimizer):
         fun_and_grad=None,
         bounds=None,
         grad_damp_factor=None,  # deprecated, no effect
-        ftol=1e-8,
+        ftol=_LOCAL_FTOL,
         **kwargs,
     ):
         super().__init__(
@@ -434,7 +435,7 @@ class SLSQPOptimizer(SciPyGradOptimizer):
         fun_and_grad=None,
         bounds=None,
         grad_damp_factor=None,  # deprecated, no effect
-        ftol=1e-8,
+        ftol=_LOCAL_FTOL,
         **kwargs,
     ):
         super().__init__(
@@ -728,7 +729,7 @@ class GradFreeSLSQPOptimizer(SciPyNonGradOptimizer):
     use_bounds = True
     jac_strategy = '2-point'
 
-    def __init__(self, fun, bounds=None, cholesky=None, ftol=1e-8, **kwargs):
+    def __init__(self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs):
         super().__init__(
             fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
         )
@@ -748,7 +749,7 @@ class GradFreeLBFGSBOptimizer(SciPyNonGradOptimizer):
     use_bounds = True
     jac_strategy = '2-point'
 
-    def __init__(self, fun, bounds=None, cholesky=None, ftol=1e-8, **kwargs):
+    def __init__(self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs):
         super().__init__(
             fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
         )

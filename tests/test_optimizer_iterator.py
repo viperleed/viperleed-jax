@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
+from tests.optimizer_helpers import quadratic_iterator
 from viperleed_jax.optimization import optimizer as opt
 from viperleed_jax.optimization.iterator import OptimizerIterator
 
@@ -56,29 +57,6 @@ def test_cmaes_returns_best_of_all_generations():
     assert result.metadata["convergence_generations"] == 2
 
 
-def _quadratic_iterator(algos, target, settings, **kwargs):
-    """Return an OptimizerIterator for the R factor |x - target|^2."""
-    rpars = SimpleNamespace(
-        VLJ_ALGO=list(algos),
-        VLJ_CONFIG={'precondition': True, 'preoptimize_v0r': False},
-        vlj_algo_settings={
-            'CMAES': {'max_gens': 10, 'pop': 8, 'ftol': 1e-3,
-                      'convergence_gens': 3},
-            **settings,
-        },
-        LOG_LEVEL=20,
-    )
-    calculator = MagicMock()
-    calculator.n_free_parameters = len(target)
-    calculator.parameter_space.get_parameter_names.return_value = ['a', 'b']
-    calculator.parameter_space.reference_parameters.return_value = (
-        np.array([0.5, 0.5])
-    )
-    calculator.R = lambda x: float(np.sum((x - target)**2))
-    calculator.grad_R = lambda x: 2 * (x - target)
-    return OptimizerIterator(rpars, calculator, **kwargs)
-
-
 @pytest.mark.parametrize('algos', (['LBFGSB'], ['CMAES', 'LBFGSB']),
                          ids='-'.join)
 @pytest.mark.parametrize('grad', (True, False), ids=('grad', 'grad-free'))
@@ -89,7 +67,7 @@ def _quadratic_iterator(algos, target, settings, **kwargs):
 )
 def test_lbfgsb(algos, grad, target, expected, caplog):
     """L-BFGS-B finds the minimum, or its projection onto the limits."""
-    iterator = _quadratic_iterator(
+    iterator = quadratic_iterator(
         algos, np.array(target), {'LBFGSB': {'grad': grad}},
         starting_x=[0.5, 0.5],
     )
@@ -109,12 +87,10 @@ def test_lbfgsb(algos, grad, target, expected, caplog):
 
 def test_lbfgsb_without_settings_uses_defaults():
     """Without 'LBFGSB' settings, gradients and the default ftol are used."""
-    iterator = _quadratic_iterator(
+    iterator = quadratic_iterator(
         ['LBFGSB'], np.array([0.3, 0.6]), {}, starting_x=[0.5, 0.5],
     )
     (optimizer, result), = iterator
     assert type(optimizer) is opt.LBFGSBOptimizer
-    assert optimizer.options['ftol'] == opt.LBFGSBOptimizer(
-        fun=None, grad=lambda x: x
-    ).options['ftol']
+    assert optimizer.options['ftol'] == opt._LOCAL_FTOL
     np.testing.assert_allclose(result.best_x, [0.3, 0.6], atol=1e-3)
