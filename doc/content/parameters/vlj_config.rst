@@ -97,7 +97,7 @@ The available settings are:
 
    Alternative names: ``t_leed_lmax``, ``l_max``, ``lmax``.
 
--  ``use_symmetry`` (experimental): Whether the calculation of the propagators
+-  ``use_symmetry``: Whether the calculation of the propagators
    makes use of the symmetry of the slab. ``True`` or ``False``. This can make
    the calculation much faster.
 
