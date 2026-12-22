@@ -250,6 +250,14 @@ class OptimizerIterator:
             best_x = np.clip(best_x, 0.0, 1.0)
             result.select_result(best_x, self.calculator.R(best_x))
 
+        start_x = self.unshifted_starting_point
+        if result.best_R == self._start_R and np.any(best_x != start_x):
+            # A tie with the start is no improvement: the start is the
+            # result of the step, as for a caller that takes the first
+            # result with the lowest R. The history keeps what was computed.
+            result.select_result(start_x, self._start_R)
+            best_x = start_x
+
         # the next optimizer starts from the best structure so far
         self._steps.append((self._done_optimizers[-1].name, result.best_R))
         if result.best_R < self._best_R:

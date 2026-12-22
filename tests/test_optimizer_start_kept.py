@@ -76,6 +76,24 @@ def test_start_kept(algos, grad, caplog):
     assert steps[-1][0].name == 'start'
 
 
+@pytest.mark.parametrize(
+    'algos', (['CMAES'], ['SLSQP'], ['CMAES', 'SLSQP']), ids='-'.join
+)
+def test_tie_with_start_applies_start(algos, caplog):
+    """A step whose best R equals the one of the start does not win."""
+    iterator = _make_iterator(algos)
+    iterator.calculator.R = lambda x: 1.0     # flat: every point ties
+    iterator.calculator.grad_R = lambda x: np.zeros_like(x)
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        steps = list(iterator)
+    _, result = _hook_choice(steps)
+    np.testing.assert_array_equal(result.best_x, _START)
+    assert result.best_R == 1.0
+    assert 'starting point is kept' in caplog.text
+    # The steps still hold the points that they evaluated
+    assert any(len(res.x_history) for _, res in steps[:-1])
+
+
 def test_start_kept_names_best_step(caplog):
     """The warning names the step with the lowest R, not the last one."""
     iterator = _make_iterator(['CMAES', 'BFGS'])
