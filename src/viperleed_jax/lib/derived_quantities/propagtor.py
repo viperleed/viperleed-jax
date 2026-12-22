@@ -161,8 +161,13 @@ class Propagators(LinearPropagatedQuantity):
         )
 
     def _propagator_rotation_factors(self):
+        # The operations of the tree act on displacements in the frame of
+        # the parameter tree, whereas propagators are calculated for
+        # displacements in atomic_units, which flip y. In that frame an
+        # operation R reads F @ R @ F, with F = diag(1, -1).
+        flip_y = np.diag([1.0, -1.0])
         ops = [
-            symmetry_operations(self.max_l_max, plane_sym_op)
+            symmetry_operations(self.max_l_max, flip_y @ plane_sym_op @ flip_y)
             for plane_sym_op in self.propagator_plane_symmetry_operations
         ]
         symmetry_tensors = np.array([op[0] for op in ops])

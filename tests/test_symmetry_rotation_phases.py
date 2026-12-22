@@ -149,18 +149,8 @@ def fixture_p3m1_with_and_without_symmetry(state_pt_111_10x10_te, tmp_path):
 @pytest.mark.parametrize(
     'operation_class',
     (
-        pytest.param(
-            'rotation',
-            marks=pytest.mark.xfail(
-                reason='Tree operations lack the y flip of atomic_units (#43)'
-            ),
-        ),
-        pytest.param(
-            'mirror',
-            marks=pytest.mark.xfail(
-                reason='Tree operations lack the y flip of atomic_units (#43)'
-            ),
-        ),
+        'rotation',
+        'mirror',
         pytest.param(
             'projection',
             marks=pytest.mark.xfail(
