@@ -113,11 +113,10 @@ versions given for each of them.
    test on Ag(100). The effect on the *R* factor was small.
 -  With ``use_symmetry True`` (the default in :ref:`vlj_config`), the
    amplitudes of atoms that are related to another atom by a rotation other than
-   180° or by a mirror that is not along *x*, and of displaced atoms on mirror
-   lines, are right (#43). Before, they were wrong without an error message, on
-   slabs with, e.g., p3m1, p31m, p4m or p6m symmetry. All versions up to 0.10.0
-   are affected. Slabs with only 180° rotations and mirrors along *x*, and
-   ``use_symmetry False``, are not affected.
+   180° or by a mirror that is not along *x* or *y*, and of displaced atoms on
+   mirror lines, are right (#43). Before, they were wrong without an error
+   message, e.g., on slabs with p3 or p3m1 symmetry. All versions up to 0.10.0
+   are affected. ``use_symmetry False`` is not affected.
 -  The ``recalc_ref_t_matrices True`` setting of :ref:`vlj_config` works for
    sites with more than one element or with vacancies. Before, the results were
    meaningless. Versions 0.8.0 to 0.10.0 are affected, and 0.7.0 and 0.7.1 with
