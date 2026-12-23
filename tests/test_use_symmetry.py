@@ -114,9 +114,18 @@ class TestUseSymmetry:
             context.symmetry_operations = original
 
 
-@pytest.fixture(name='fe3o4_calculator', scope='module')
-def fixture_fe3o4_calculator(tmp_path_factory):
-    """Return a calculator for Fe3O4(111), p3m1, with all L1-2 atoms free."""
+@pytest.fixture(
+    name='fe3o4_calculator',
+    scope='module',
+    params=('', 'SYMMETRY_FIX = p3\n'),
+    ids=('p3m1', 'p3'),
+)
+def fixture_fe3o4_calculator(request, tmp_path_factory):
+    """Return a calculator for Fe3O4(111) with all L1-2 atoms free.
+
+    The slab is p3m1. With its symmetry reduced to p3, atoms are linked by
+    120-degree rotations instead of projections.
+    """
     path = tmp_path_factory.mktemp('fe3o4_111')
     shutil.copytree(INPUTS_FE3O4_111, path, dirs_exist_ok=True)
     (path / 'DISPLACEMENTS').unlink()
@@ -125,6 +134,7 @@ def fixture_fe3o4_calculator(tmp_path_factory):
     )
     with (path / 'PARAMETERS').open('a') as parameters:
         parameters.write('\nLMAX = 6 14\n')  # the highest l in the tensors
+        parameters.write(request.param)
     calculator, _ = calculator_from_paths(
         path,
         _FE3O4_TENSORS,
@@ -135,7 +145,7 @@ def fixture_fe3o4_calculator(tmp_path_factory):
 
 
 def test_r_factor_and_gradient(fe3o4_calculator):
-    """R and its gradient on a p3m1 slab do not depend on use_symmetry.
+    """R and its gradient do not depend on use_symmetry.
 
     The free parameters of the parameter tree preserve the symmetry of the
     slab, so the random (seeded) point used here is a displacement that
