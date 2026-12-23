@@ -24,6 +24,7 @@ import numpy as np
 import pytest
 from viperleed.calc.files.new_displacements.file import DisplacementsFile
 
+from tests.test_use_symmetry import assert_close
 from viperleed_jax.atom_basis import AtomBasis
 from viperleed_jax.lib.derived_quantities.propagtor import (
     PropagatorContext,
@@ -94,8 +95,6 @@ def test_rotation_phases_match_direct_propagator(angle):
 
 
 _N_ENERGIES = 2
-_RTOL = 1e-8
-_ATOL = 1e-12  # relative to the largest element of the array
 _ALL_FREE = '== SEARCH all\n = GEO_DELTA\n  * L(1-3) xyz = -0.1 0.1 0.01\n'
 
 
@@ -168,13 +167,7 @@ def test_symmetry_linked_atoms_match_explicit_propagators(
     atoms = np.flatnonzero(classes == operation_class)
     assert len(atoms) > 0, f'no atom linked by a {operation_class}'
 
-    scale = np.abs(without_symmetry).max()
-    np.testing.assert_allclose(
-        with_symmetry[:, atoms],
-        without_symmetry[:, atoms],
-        rtol=_RTOL,
-        atol=_ATOL * scale,
-    )
+    assert_close(with_symmetry[:, atoms], without_symmetry[:, atoms])
 
 
 def test_orthogonal_operations_are_unchanged():

@@ -68,7 +68,11 @@ def _shares_starting_displacement(node):
     )
 
 
-def _orthogonal_in_plane_operation(operation, atol=1e-8):
+# Tolerance for determinants and singular values of in-plane operations
+_OPERATION_ATOL = 1e-8
+
+
+def _orthogonal_in_plane_operation(operation):
     """Return the orthogonal operation that acts like `operation`.
 
     Orthogonal operations are returned unchanged. A projection (singular
@@ -81,8 +85,6 @@ def _orthogonal_in_plane_operation(operation, atol=1e-8):
     ----------
     operation : numpy.ndarray, shape (2, 2)
         The in-plane operation.
-    atol : float, optional
-        Tolerance for the singular values.
 
     Returns
     -------
@@ -93,12 +95,14 @@ def _orthogonal_in_plane_operation(operation, atol=1e-8):
     ValueError
         If `operation` is singular, but neither zero nor a projection.
     """
-    if np.allclose(operation, 0, rtol=0, atol=atol):
+    if np.allclose(operation, 0, rtol=0, atol=_OPERATION_ATOL):
         return np.eye(2)
-    if abs(np.linalg.det(operation)) > atol:
+    if abs(np.linalg.det(operation)) > _OPERATION_ATOL:
         return operation
     u, singular_values, vt = np.linalg.svd(operation)
-    if not np.allclose(singular_values, (1.0, 0.0), rtol=0, atol=atol):
+    if not np.allclose(
+        singular_values, (1.0, 0.0), rtol=0, atol=_OPERATION_ATOL
+    ):
         raise ValueError(
             'A singular in-plane symmetry operation must be a projection '
             f'(singular values 1 and 0), got {singular_values}.'
@@ -202,14 +206,8 @@ class Propagators(LinearPropagatedQuantity):
         # The operations of the tree act on displacements in the frame of
         # the parameter tree, whereas propagators are calculated for
         # displacements in atomic_units, which flip y. In that frame an
-        # operation R reads F @ R @ F, with F = diag(1, -1).
-        #
-        # An operation of rank 1 links atoms sitting on a mirror line. The
-        # reference displacement of such an atom lies in the row space of the
-        # operation, where it agrees with its orthogonal polar factor. The
-        # factor is used instead, since the phases are valid only for
-        # orthogonal operations. (F is orthogonal, so the polar factor
-        # commutes with the conjugation.)
+        # operation R reads F @ R @ F, with F = diag(1, -1). F is orthogonal,
+        # so taking the polar factor commutes with this conjugation.
         flip_y = np.diag([1.0, -1.0])
         ops = [
             symmetry_operations(

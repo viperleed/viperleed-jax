@@ -25,7 +25,7 @@ _N_PARAMETER_SETS = 3
 _RTOL = 1e-8
 _ATOL = 1e-12  # relative to the largest element of each array
 _FE3O4_TENSORS = LARGE_FILE_PATH / 'Fe3O4_111' / 'Tensors' / 'Tensors_001.zip'
-_FE3O4_L_MAX = 4  # enough for the phases of m, and much faster
+_FE3O4_L_MAX = 4  # enough for the phases of m
 _CALCULATORS = (
     'cu_111_dynamic_l_max_calculator_with_parameter_space',
     'fe2o3_012_converged_calculator_with_parameter_space_z',
@@ -64,7 +64,7 @@ def _random_parameters(calculator, rng):
     )
 
 
-def _assert_close(actual, expected):
+def assert_close(actual, expected):
     scale = np.abs(expected).max()
     np.testing.assert_allclose(actual, expected, rtol=_RTOL, atol=_ATOL * scale)
 
@@ -80,14 +80,14 @@ class TestUseSymmetry:
 
     def test_propagators(self, calculator, rng):
         for params in _random_parameters(calculator, rng):
-            _assert_close(
+            assert_close(
                 _propagators(calculator, params, True),
                 _propagators(calculator, params, False),
             )
 
     def test_delta_amplitudes(self, calculator, rng):
         for params in _random_parameters(calculator, rng):
-            _assert_close(
+            assert_close(
                 _delta_amplitudes(calculator, params, True),
                 _delta_amplitudes(calculator, params, False),
             )
@@ -109,7 +109,7 @@ class TestUseSymmetry:
         context.symmetry_operations = original.at[candidates[:1]].multiply(-1)
         try:
             with pytest.raises(AssertionError):
-                _assert_close(_propagators(calculator, params, True), reference)
+                assert_close(_propagators(calculator, params, True), reference)
         finally:
             context.symmetry_operations = original
 
@@ -128,7 +128,6 @@ def fixture_fe3o4_calculator(request, tmp_path_factory):
     """
     path = tmp_path_factory.mktemp('fe3o4_111')
     shutil.copytree(INPUTS_FE3O4_111, path, dirs_exist_ok=True)
-    (path / 'DISPLACEMENTS').unlink()
     (path / 'DISPLACEMENTS').write_text(
         '== SEARCH s\n = GEO_DELTA\n  * L(1-2) xyz = -0.05 0.05 0.01\n'
     )
@@ -149,8 +148,7 @@ def test_r_factor_and_gradient(fe3o4_calculator):
 
     The free parameters of the parameter tree preserve the symmetry of the
     slab, so the random (seeded) point used here is a displacement that
-    keeps it. The tolerance is that of the other tests of this module:
-    rtol 1e-8, atol 1e-12 times the largest element, for the gradient.
+    keeps it.
     """
     params = np.random.default_rng(0).uniform(
         0.1, 0.9, fe3o4_calculator.n_free_parameters
@@ -164,4 +162,4 @@ def test_r_factor_and_gradient(fe3o4_calculator):
             _with_symmetry(fe3o4_calculator, old)
     (r_with, grad_with), (r_without, grad_without) = results
     np.testing.assert_allclose(r_with, r_without, rtol=_RTOL)
-    _assert_close(np.asarray(grad_with), np.asarray(grad_without))
+    assert_close(np.asarray(grad_with), np.asarray(grad_without))
