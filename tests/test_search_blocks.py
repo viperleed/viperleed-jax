@@ -234,6 +234,16 @@ def test_sum_of_three_blocks(run, hand_over):
     assert atom.distance(atom.oriState) == pytest.approx(0.05**0.5)
 
 
+def test_best_v0r_is_a_number(run):
+    """Check that viperleed gets the shift of V0r as a plain number."""
+    calculator = run.block('= GEO_DELTA\nCu_surf z = -0.05 0.05')
+    parameters = [0.8, 0.5]
+    (expected,), *_ = calculator.expand_params(parameters)
+    run.finish(parameters)
+    assert isinstance(run.rpars.best_v0r, float)
+    assert run.rpars.best_v0r == pytest.approx(expected)
+
+
 @parametrize_handover
 def test_start_from_vibrations(run, hand_over):
     """Check a geometry block after a vibration block."""

@@ -712,8 +712,8 @@ class TensorLEEDCalculator:
             free_params
         )
 
-        # update V0r in rpars
-        rpars.best_v0r = v0r
+        # update V0r in rpars, which needs a number, not an array
+        rpars.best_v0r = float(v0r[0])
 
         # convert to numpy arrays
         v0r = np.array(v0r)
