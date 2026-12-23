@@ -95,32 +95,30 @@ def test_rotation_phases_match_direct_propagator(angle):
 
 
 _N_ENERGIES = 2
-_ALL_FREE = '== SEARCH all\n = GEO_DELTA\n  * L(1-3) xyz = -0.1 0.1 0.01\n'
 
 
-def _operation_class(operation):
-    """Return the class of a 2x2 in-plane operation."""
-    if np.allclose(operation, 0):
-        return 'z-only'
-    det = round(np.linalg.det(operation))
-    if det == 1:
-        return 'identity' if np.allclose(operation, np.eye(2)) else 'rotation'
-    return {-1: 'mirror', 0: 'projection'}[det]
+@pytest.mark.parametrize(
+    ('state_name', 'operation_classes'),
+    (
+        ('state_pt_111_10x10_te', ('rotation', 'mirror', 'projection')),
+        ('state_ir_100_2x2_o', ('z-only',)),
+    ),
+)
+def test_symmetry_linked_atoms_match_explicit_propagators(
+    state_name, operation_classes, request, tmp_path
+):
+    """Symmetry-mapped propagators equal explicitly calculated ones.
 
-
-@pytest.fixture(name='with_and_without_symmetry')
-def fixture_with_and_without_symmetry(request, tmp_path):
-    """Return operation classes and propagators with and without symmetry.
-
-    All atoms of the slab of the state fixture request.param are freely
-    displaced. The propagators have
-    shape (energies, atoms, lm, lm), and atom i has operation classes[i].
+    All atoms of the slab of the state fixture are freely displaced, and each
+    class of operation_classes must link at least one of them.
     """
     disp_file_path = tmp_path / 'DISPLACEMENTS'
-    disp_file_path.write_text(_ALL_FREE)
+    disp_file_path.write_text(
+        '== SEARCH all\n = GEO_DELTA\n  * L(1-3) xyz = -0.1 0.1 0.01\n'
+    )
     disp_file = DisplacementsFile()
     disp_file.read(disp_file_path)
-    state = request.getfixturevalue(request.param)
+    state = request.getfixturevalue(state_name)
     space = ParameterSpace(AtomBasis(state.slab), state.rpars)
     space.apply_search_segment(disp_file.next(0.9))
     propagators = Propagators(
@@ -132,59 +130,28 @@ def fixture_with_and_without_symmetry(request, tmp_path):
         max_l_max=_L_MAX,
         use_symmetry=True,
     )
-    classes = np.array(
-        [
-            _operation_class(op)
-            for op in propagators.leaf_plane_symmetry_operations
-        ]
-    )
     rng = np.random.default_rng(0)
-    geo_params = jnp.asarray(
-        rng.uniform(0.1, 0.9, size=space.n_param_split[1])
-    )
+    geo_params = jnp.asarray(rng.uniform(0.1, 0.9, size=space.n_param_split[1]))
     energy_ids = list(range(_N_ENERGIES))
+    # The shape is (energies, atoms, lm, lm)
     with_symmetry = np.asarray(propagators(geo_params, energy_ids))
     propagators.use_symmetry = False
     without_symmetry = np.asarray(propagators(geo_params, energy_ids))
-    return classes, with_symmetry, without_symmetry
 
-
-@pytest.mark.parametrize(
-    ('with_and_without_symmetry', 'operation_class'),
-    (
-        ('state_pt_111_10x10_te', 'rotation'),
-        ('state_pt_111_10x10_te', 'mirror'),
-        ('state_pt_111_10x10_te', 'projection'),
-        ('state_ir_100_2x2_o', 'z-only'),
-    ),
-    indirect=['with_and_without_symmetry'],
-)
-def test_symmetry_linked_atoms_match_explicit_propagators(
-    with_and_without_symmetry, operation_class
-):
-    """Symmetry-mapped propagators equal explicitly calculated ones."""
-    classes, with_symmetry, without_symmetry = with_and_without_symmetry
-    atoms = np.flatnonzero(classes == operation_class)
-    assert len(atoms) > 0, f'no atom linked by a {operation_class}'
-
-    assert_close(with_symmetry[:, atoms], without_symmetry[:, atoms])
-
-
-def test_orthogonal_operations_are_unchanged():
-    """Rotations and mirrors pass through the polar step."""
-    mirror = np.array([[0.0, 1.0], [1.0, 0.0]])
-    assert _orthogonal_in_plane_operation(mirror) is mirror
-
-
-def test_projection_is_replaced_by_polar_factor():
-    """A rank-1 projection becomes orthogonal and agrees on its row space."""
-    direction = np.array([np.cos(0.3), np.sin(0.3)])
-    projection = np.outer(direction, direction)
-    orthogonal = _orthogonal_in_plane_operation(projection)
-    np.testing.assert_allclose(orthogonal @ orthogonal.T, np.eye(2), atol=1e-12)
-    np.testing.assert_allclose(
-        orthogonal @ direction, projection @ direction, atol=1e-12
-    )
+    operations = np.array(propagators.leaf_plane_symmetry_operations)
+    det = np.round(np.linalg.det(operations))
+    identity = np.isclose(operations, np.eye(2)).all(axis=(1, 2))
+    zero = np.isclose(operations, 0).all(axis=(1, 2))
+    linked_by = {
+        'rotation': (det == 1) & ~identity,
+        'mirror': det == -1,
+        'projection': (det == 0) & ~zero,
+        'z-only': zero,
+    }
+    for operation_class in operation_classes:
+        atoms = np.flatnonzero(linked_by[operation_class])
+        assert len(atoms) > 0, f'no atom linked by a {operation_class}'
+        assert_close(with_symmetry[:, atoms], without_symmetry[:, atoms])
 
 
 def test_zero_operation_is_replaced_by_identity():

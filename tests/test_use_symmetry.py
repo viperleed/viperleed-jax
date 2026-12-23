@@ -114,52 +114,41 @@ class TestUseSymmetry:
             context.symmetry_operations = original
 
 
-@pytest.fixture(
-    name='fe3o4_calculator',
-    scope='module',
-    params=('', 'SYMMETRY_FIX = p3\n'),
-    ids=('p3m1', 'p3'),
+@pytest.mark.parametrize(
+    'symmetry_fix', ('', 'SYMMETRY_FIX = p3\n'), ids=('p3m1', 'p3')
 )
-def fixture_fe3o4_calculator(request, tmp_path_factory):
-    """Return a calculator for Fe3O4(111) with all L1-2 atoms free.
-
-    The slab is p3m1. With its symmetry reduced to p3, atoms are linked by
-    120-degree rotations instead of projections.
-    """
-    path = tmp_path_factory.mktemp('fe3o4_111')
-    shutil.copytree(INPUTS_FE3O4_111, path, dirs_exist_ok=True)
-    (path / 'DISPLACEMENTS').write_text(
-        '== SEARCH s\n = GEO_DELTA\n  * L(1-2) xyz = -0.05 0.05 0.01\n'
-    )
-    with (path / 'PARAMETERS').open('a') as parameters:
-        parameters.write('\nLMAX = 6 14\n')  # the highest l in the tensors
-        parameters.write(request.param)
-    calculator, _ = calculator_from_paths(
-        path,
-        _FE3O4_TENSORS,
-        displacements_path=path / 'DISPLACEMENTS',
-        t_leed_l_max=_FE3O4_L_MAX,
-    )
-    return calculator
-
-
-def test_r_factor_and_gradient(fe3o4_calculator):
+def test_r_factor_and_gradient(symmetry_fix, tmp_path):
     """R and its gradient do not depend on use_symmetry.
 
-    The free parameters of the parameter tree preserve the symmetry of the
-    slab, so the random (seeded) point used here is a displacement that
-    keeps it.
+    Fe3O4(111) with all L1-2 atoms free. The slab is p3m1. With its symmetry
+    reduced to p3, atoms are linked by 120-degree rotations instead of
+    projections. The free parameters of the parameter tree preserve the
+    symmetry of the slab, so the random (seeded) point used here is a
+    displacement that keeps it.
     """
+    shutil.copytree(INPUTS_FE3O4_111, tmp_path, dirs_exist_ok=True)
+    (tmp_path / 'DISPLACEMENTS').write_text(
+        '== SEARCH s\n = GEO_DELTA\n  * L(1-2) xyz = -0.05 0.05 0.01\n'
+    )
+    with (tmp_path / 'PARAMETERS').open('a') as parameters:
+        parameters.write('\nLMAX = 6 14\n')  # the highest l in the tensors
+        parameters.write(symmetry_fix)
+    calculator, _ = calculator_from_paths(
+        tmp_path,
+        _FE3O4_TENSORS,
+        displacements_path=tmp_path / 'DISPLACEMENTS',
+        t_leed_l_max=_FE3O4_L_MAX,
+    )
     params = np.random.default_rng(0).uniform(
-        0.1, 0.9, fe3o4_calculator.n_free_parameters
+        0.1, 0.9, calculator.n_free_parameters
     )
     results = []
     for use_symmetry in (True, False):
-        old = _with_symmetry(fe3o4_calculator, use_symmetry)
+        old = _with_symmetry(calculator, use_symmetry)
         try:
-            results.append(fe3o4_calculator.R_val_and_grad(params))
+            results.append(calculator.R_val_and_grad(params))
         finally:
-            _with_symmetry(fe3o4_calculator, old)
+            _with_symmetry(calculator, old)
     (r_with, grad_with), (r_without, grad_without) = results
     np.testing.assert_allclose(r_with, r_without, rtol=_RTOL)
     assert_close(np.asarray(grad_with), np.asarray(grad_without))
