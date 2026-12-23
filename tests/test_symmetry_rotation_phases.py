@@ -11,7 +11,8 @@ rotation and must be detected.
 
 The in-plane operations that PropagatorContext takes from the parameter tree
 are checked on a p3m1 slab, whose symmetry-linked atoms are related by
-120-degree rotations and mirrors.
+120-degree rotations and mirrors, and on a p4m slab with atoms that are linked
+only along z.
 """
 
 __authors__ = ('Florian Kraushofer (@fkraushofer)',)
@@ -100,26 +101,28 @@ _ALL_FREE = '== SEARCH all\n = GEO_DELTA\n  * L(1-3) xyz = -0.1 0.1 0.01\n'
 
 def _operation_class(operation):
     """Return the class of a 2x2 in-plane operation."""
+    if np.allclose(operation, 0):
+        return 'z-only'
     det = round(np.linalg.det(operation))
     if det == 1:
         return 'identity' if np.allclose(operation, np.eye(2)) else 'rotation'
     return {-1: 'mirror', 0: 'projection'}[det]
 
 
-@pytest.fixture(name='p3m1_with_and_without_symmetry')
-def fixture_p3m1_with_and_without_symmetry(state_pt_111_10x10_te, tmp_path):
+@pytest.fixture(name='with_and_without_symmetry')
+def fixture_with_and_without_symmetry(request, tmp_path):
     """Return operation classes and propagators with and without symmetry.
 
-    All atoms of the p3m1 slab are freely displaced. The propagators have
+    All atoms of the slab of the state fixture request.param are freely
+    displaced. The propagators have
     shape (energies, atoms, lm, lm), and atom i has operation classes[i].
     """
     disp_file_path = tmp_path / 'DISPLACEMENTS'
     disp_file_path.write_text(_ALL_FREE)
     disp_file = DisplacementsFile()
     disp_file.read(disp_file_path)
-    space = ParameterSpace(
-        AtomBasis(state_pt_111_10x10_te.slab), state_pt_111_10x10_te.rpars
-    )
+    state = request.getfixturevalue(request.param)
+    space = ParameterSpace(AtomBasis(state.slab), state.rpars)
     space.apply_search_segment(disp_file.next(0.9))
     propagators = Propagators(
         space,
@@ -148,18 +151,20 @@ def fixture_p3m1_with_and_without_symmetry(state_pt_111_10x10_te, tmp_path):
 
 
 @pytest.mark.parametrize(
-    'operation_class',
+    ('with_and_without_symmetry', 'operation_class'),
     (
-        'rotation',
-        'mirror',
-        'projection',
+        ('state_pt_111_10x10_te', 'rotation'),
+        ('state_pt_111_10x10_te', 'mirror'),
+        ('state_pt_111_10x10_te', 'projection'),
+        ('state_ir_100_2x2_o', 'z-only'),
     ),
+    indirect=['with_and_without_symmetry'],
 )
 def test_symmetry_linked_atoms_match_explicit_propagators(
-    p3m1_with_and_without_symmetry, operation_class
+    with_and_without_symmetry, operation_class
 ):
     """Symmetry-mapped propagators equal explicitly calculated ones."""
-    classes, with_symmetry, without_symmetry = p3m1_with_and_without_symmetry
+    classes, with_symmetry, without_symmetry = with_and_without_symmetry
     atoms = np.flatnonzero(classes == operation_class)
     assert len(atoms) > 0, f'no atom linked by a {operation_class}'
 
@@ -187,6 +192,12 @@ def test_projection_is_replaced_by_polar_factor():
     np.testing.assert_allclose(
         orthogonal @ direction, projection @ direction, atol=1e-12
     )
+
+
+def test_zero_operation_is_replaced_by_identity():
+    """Atoms without in-plane displacement need no in-plane operation."""
+    orthogonal = _orthogonal_in_plane_operation(np.zeros((2, 2)))
+    np.testing.assert_array_equal(orthogonal, np.eye(2))
 
 
 def test_singular_non_projection_raises():

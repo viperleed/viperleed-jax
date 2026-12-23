@@ -73,7 +73,9 @@ def _orthogonal_in_plane_operation(operation, atol=1e-8):
 
     Orthogonal operations are returned unchanged. A projection (singular
     values 1 and 0), which links atoms sitting on a mirror line, is replaced
-    by its orthogonal polar factor.
+    by its orthogonal polar factor. A zero operation, which links atoms only
+    along z, is replaced by the identity: these atoms have no in-plane
+    displacement.
 
     Parameters
     ----------
@@ -89,8 +91,10 @@ def _orthogonal_in_plane_operation(operation, atol=1e-8):
     Raises
     ------
     ValueError
-        If `operation` is singular but not a projection.
+        If `operation` is singular, but neither zero nor a projection.
     """
+    if np.allclose(operation, 0, rtol=0, atol=atol):
+        return np.eye(2)
     if abs(np.linalg.det(operation)) > atol:
         return operation
     u, singular_values, vt = np.linalg.svd(operation)
