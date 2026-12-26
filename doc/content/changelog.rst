@@ -118,10 +118,9 @@ versions given for each of them.
    message, e.g., on slabs with p3 or p3m1 symmetry. All versions up to 0.10.0
    are affected. ``use_symmetry False`` is not affected.
 -  With ``use_symmetry True``, atoms that a ``CONSTRAIN`` line of
-   DISPLACEMENTS links by a matrix that involves *z* or shears the
+   DISPLACEMENTS links by a matrix that involves *z*, shears or scales the
    displacements get the right amplitudes. Before, they were wrong without an
-   error message. Matrices that scale the displacements no longer cause an
-   error.
+   error message.
 -  The ``recalc_ref_t_matrices True`` setting of :ref:`vlj_config` works for
    sites with more than one element or with vacancies. Before, the results were
    meaningless. Versions 0.8.0 to 0.10.0 are affected, and 0.7.0 and 0.7.1 with

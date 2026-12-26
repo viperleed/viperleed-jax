@@ -100,5 +100,8 @@ The available settings are:
 -  ``use_symmetry``: Whether the calculation of the propagators makes use of
    the symmetry of the slab. ``True`` or ``False``. This can make the
    calculation much faster. The results are the same as with ``False``.
+   Atoms linked by a symmetry operation of the slab share a propagator. Atoms
+   that a ``CONSTRAIN`` line of DISPLACEMENTS links by another matrix (e.g.,
+   one that involves *z*, shears or scales the displacements) get their own.
 
    **Default**: ``True``. Alternative name: ``symmetry``.
