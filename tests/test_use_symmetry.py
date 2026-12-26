@@ -108,9 +108,12 @@ class TestUseSymmetry:
     def test_wrong_symmetry_operation_detected(self, calculator, rng):
         """Corrupting the operation of one atom must make the check fail.
 
-        The transposition flags are not tested the same way: a wrong flag has
-        no effect on the propagators of these calculators. It does change the
-        R factor in the pg case of test_r_factor_and_gradient.
+        The transposition flags cannot be tested the same way: the atoms move
+        only along x or only along z here. For displacements in the xz plane,
+        the mirrored propagator equals its transpose, so a wrong flag has no
+        effect. With a y component it does: test_constrained_link, the pg
+        case of test_r_factor_and_gradient, and the Pt(111) slab in
+        test_symmetry_rotation_phases.py detect missing transpositions.
         """
         context = calculator.calc_propagators.context
         original = jnp.asarray(context.symmetry_operations)
