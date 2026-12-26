@@ -16,10 +16,15 @@ import shutil
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from viperleed.calc.files.new_displacements.file import DisplacementsFile
 
 from tests.fixtures.base import LARGE_FILE_PATH
 from tests.viper_init_states import INPUTS_FE3O4_111
+from viperleed_jax.atom_basis import AtomBasis
 from viperleed_jax.from_state import calculator_from_paths
+from viperleed_jax.lib.derived_quantities.propagtor import Propagators
+from viperleed_jax.lib.tensor_leed.propagator import symmetry_operations
+from viperleed_jax.parameter_space import ParameterSpace
 
 _N_PARAMETER_SETS = 3
 _RTOL = 1e-8
@@ -152,3 +157,56 @@ def test_r_factor_and_gradient(symmetry_fix, tmp_path):
     (r_with, grad_with), (r_without, grad_without) = results
     np.testing.assert_allclose(r_with, r_without, rtol=_RTOL)
     assert_close(np.asarray(grad_with), np.asarray(grad_without))
+
+
+@pytest.mark.parametrize(
+    'matrix',
+    (
+        pytest.param('[1 0 0] [0 1 0] [0 0 -1]', id='invert z'),
+        pytest.param('[1 0 0.5] [0 1 0] [0 0 1]', id='z to x'),
+        pytest.param('[1 0 0] [0 1 0] [0.5 0 1]', id='x to z'),
+        pytest.param('[1 0.5 0] [0 1 0] [0 0 1]', id='in-plane shear'),
+        pytest.param('[0.5 0 0] [0 0.5 0] [0 0 0.5]', id='scaled'),
+    ),
+)
+def test_constrained_link(
+    matrix, fe2o3_012_converged_state_after_init, tmp_path
+):
+    """Atoms linked by any matrix given in CONSTRAIN get correct propagators.
+
+    None of these matrices corresponds to a symmetry operation that maps the
+    propagator of one atom onto that of the other.
+    """
+    path = tmp_path / 'DISPLACEMENTS'
+    path.write_text(
+        '== SEARCH s\n= GEO_DELTA\nFe 1 xyz = -0.05 0.15\n'
+        f'= CONSTRAIN\ngeo Fe 3 = [{matrix}] Fe 1\n'
+    )
+    displacements = DisplacementsFile()
+    displacements.read(path)
+    slab, rpars = fe2o3_012_converged_state_after_init
+    space = ParameterSpace(AtomBasis(slab), rpars)
+    space.apply_search_segment(displacements.next(0.9))
+    propagators = Propagators(
+        space,
+        kappa=np.array([1.1, 1.3]),
+        energies=np.arange(2.0),
+        batch_energies=1,
+        batch_atoms=1,
+        max_l_max=2,
+        use_symmetry=True,
+    )
+    geo_params = jnp.asarray(
+        np.random.default_rng(0).uniform(0.1, 0.9, space.n_param_split[1])
+    )
+    with_symmetry = np.asarray(propagators(geo_params, jnp.arange(2)))
+    propagators.use_symmetry = False
+    assert_close(
+        with_symmetry, np.asarray(propagators(geo_params, jnp.arange(2)))
+    )
+
+
+def test_scaling_operation_rejected():
+    """An in-plane operation that scales displacements has no tensor."""
+    with pytest.raises(ValueError, match='determinant'):
+        symmetry_operations(2, 0.5 * np.eye(2))

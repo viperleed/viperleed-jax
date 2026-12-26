@@ -110,6 +110,34 @@ def _orthogonal_in_plane_operation(operation):
     return u @ vt
 
 
+def _maps_propagator(operation):
+    """Return whether a propagator can be obtained with `operation`.
+
+    This needs an operation that keeps z and does not mix it with the in-plane
+    directions. Its in-plane block must be orthogonal, a projection or zero,
+    i.e., it must have no singular values other than 1 and 0.
+
+    Parameters
+    ----------
+    operation : numpy.ndarray, shape (3, 3)
+        The operation on displacements (z, x, y).
+
+    Returns
+    -------
+    bool
+    """
+    singular_values = np.linalg.svd(operation[1:, 1:], compute_uv=False)
+    z_parts = np.concatenate((operation[0], operation[1:, 0]))
+    return np.allclose(
+        z_parts, (1, 0, 0, 0, 0), rtol=0, atol=_OPERATION_ATOL
+    ) and np.allclose(
+        singular_values,
+        np.round(singular_values).clip(0, 1),
+        rtol=0,
+        atol=_OPERATION_ATOL,
+    )
+
+
 class Propagators(LinearPropagatedQuantity):
     def __init__(
         self,
@@ -172,6 +200,18 @@ class Propagators(LinearPropagatedQuantity):
     def _set_tree(self):
         """Set the tree for the derived quantity."""
         self.tree = self.parameter_space.geo_tree
+
+    def _get_shared_origin(self, node):
+        """Return the node below which `node` shares its propagator.
+
+        Leaves whose propagator cannot be obtained from that of the reference
+        leaf are their own origin, i.e., their propagator is calculated.
+        """
+        origin = super()._get_shared_origin(node)
+        operation = self._transformation_from_to(
+            self._reference_leaf(origin), node
+        ).weights
+        return origin if _maps_propagator(operation) else node
 
     @property
     def is_dynamic_propagator(self):
