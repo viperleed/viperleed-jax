@@ -4,7 +4,8 @@ With use_symmetry, propagators are calculated only for symmetry-inequivalent
 atoms and mapped to the others with a transposition and a phase factor. This
 must give the same propagators, and hence delta amplitudes, as calculating
 the propagator of every atom explicitly. Propagators depend on geometry only,
-so the incidence direction does not enter (Fe2O3 has THETA 0.89, PHI 90).
+so the incidence direction does not enter them; R and its gradient are also
+compared at oblique incidence (Fe2O3 has THETA 0.89, PHI 90).
 Observed relative deviations are below 1e-15.
 """
 
@@ -19,7 +20,10 @@ import pytest
 from viperleed.calc.files.new_displacements.file import DisplacementsFile
 
 from tests.fixtures.base import LARGE_FILE_PATH
-from tests.viper_init_states import INPUTS_FE3O4_111
+from tests.viper_init_states import (
+    INPUTS_FE2O3_012_CONVERGED,
+    INPUTS_FE3O4_111,
+)
 from viperleed_jax.atom_basis import AtomBasis
 from viperleed_jax.from_state import calculator_from_paths
 from viperleed_jax.lib.derived_quantities.propagtor import Propagators
@@ -30,7 +34,11 @@ _N_PARAMETER_SETS = 3
 _RTOL = 1e-8
 _ATOL = 1e-12  # relative to the largest element of each array
 _FE3O4_TENSORS = LARGE_FILE_PATH / 'Fe3O4_111' / 'Tensors' / 'Tensors_001.zip'
-_FE3O4_L_MAX = 4  # enough for the phases of m
+_FE2O3_TENSORS = (
+    LARGE_FILE_PATH / 'Fe2O3_012' / 'converged' / 'Tensors' / 'Tensors_001.zip'
+)
+_R_FACTOR_L_MAX = 4  # enough for the phases of m
+_FE3O4_LMAX = '\nLMAX = 6 14\n'  # the highest l in the tensors
 _CALCULATORS = (
     'cu_111_dynamic_l_max_calculator_with_parameter_space',
     'fe2o3_012_converged_calculator_with_parameter_space_z',
@@ -100,8 +108,9 @@ class TestUseSymmetry:
     def test_wrong_symmetry_operation_detected(self, calculator, rng):
         """Corrupting the operation of one atom must make the check fail.
 
-        The transposition flags are not tested the same way: the propagators
-        are symmetric matrices, so a wrong flag has no effect.
+        The transposition flags are not tested the same way: a wrong flag has
+        no effect on the propagators of these calculators. It does change the
+        R factor in the pg case of test_r_factor_and_gradient.
         """
         context = calculator.calc_propagators.context
         original = jnp.asarray(context.symmetry_operations)
@@ -120,29 +129,43 @@ class TestUseSymmetry:
 
 
 @pytest.mark.parametrize(
-    'symmetry_fix', ('', 'SYMMETRY_FIX = p3\n'), ids=('p3m1', 'p3')
+    'inputs, tensors, settings',
+    (
+        pytest.param(
+            INPUTS_FE3O4_111, _FE3O4_TENSORS, _FE3O4_LMAX, id='p3m1'
+        ),
+        pytest.param(
+            INPUTS_FE3O4_111,
+            _FE3O4_TENSORS,
+            f'{_FE3O4_LMAX}SYMMETRY_FIX = p3\n',
+            id='p3',
+        ),
+        pytest.param(
+            INPUTS_FE2O3_012_CONVERGED, _FE2O3_TENSORS, '', id='pg-oblique'
+        ),
+    ),
 )
-def test_r_factor_and_gradient(symmetry_fix, tmp_path):
+def test_r_factor_and_gradient(inputs, tensors, settings, tmp_path):
     """R and its gradient do not depend on use_symmetry.
 
-    Fe3O4(111) with all L1-2 atoms free. The slab is p3m1. With its symmetry
+    All L1-2 atoms are free. The Fe3O4(111) slab is p3m1. With its symmetry
     reduced to p3, atoms are linked by 120-degree rotations instead of
-    projections. The free parameters of the parameter tree preserve the
-    symmetry of the slab, so the random (seeded) point used here is a
+    projections. Fe2O3(012) is pg, with atoms linked by a glide plane, and
+    has oblique incidence. The free parameters of the parameter tree preserve
+    the symmetry of the slab, so the random (seeded) point used here is a
     displacement that keeps it.
     """
-    shutil.copytree(INPUTS_FE3O4_111, tmp_path, dirs_exist_ok=True)
+    shutil.copytree(inputs, tmp_path, dirs_exist_ok=True)
     (tmp_path / 'DISPLACEMENTS').write_text(
         '== SEARCH s\n = GEO_DELTA\n  * L(1-2) xyz = -0.05 0.05 0.01\n'
     )
     with (tmp_path / 'PARAMETERS').open('a') as parameters:
-        parameters.write('\nLMAX = 6 14\n')  # the highest l in the tensors
-        parameters.write(symmetry_fix)
+        parameters.write(settings)
     calculator, _ = calculator_from_paths(
         tmp_path,
-        _FE3O4_TENSORS,
+        tensors,
         displacements_path=tmp_path / 'DISPLACEMENTS',
-        t_leed_l_max=_FE3O4_L_MAX,
+        t_leed_l_max=_R_FACTOR_L_MAX,
     )
     params = np.random.default_rng(0).uniform(
         0.1, 0.9, calculator.n_free_parameters
