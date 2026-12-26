@@ -1,0 +1,7 @@
+RUN = 0
+THEO_ENERGIES = 50 100 3
+V0_IMAG = 5.7
+LMAX = 8-14
+BULK_LIKE_BELOW = 0.35
+SITE_DEF Ir = surf top(4)
+SITE_DEF O = ads top(1)

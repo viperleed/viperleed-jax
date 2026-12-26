@@ -142,8 +142,7 @@ class PropagatedQuantity(DerivedQuantitySingleTree):
             dict.fromkeys(self.leaf_to_origin_map.values()).keys()
         )
         origins_to_reference_map = {
-            origin: sorted(origin.leaves, key=self._node_sorting_key)[0]
-            for origin in self.origins
+            origin: self._reference_leaf(origin) for origin in self.origins
         }
         # Step 3) Map all leaves to a reference leaf node
         self.leaf_to_reference_map = {
@@ -216,6 +215,10 @@ class PropagatedQuantity(DerivedQuantitySingleTree):
         while self._can_propagate_up(shared_origin):
             shared_origin = shared_origin.parent
         return shared_origin
+
+    def _reference_leaf(self, origin):
+        """Return the leaf from which the others below origin are obtained."""
+        return sorted(origin.leaves, key=self._node_sorting_key)[0]
 
     @abstractmethod
     def _transformation_from_to(self, source, target):

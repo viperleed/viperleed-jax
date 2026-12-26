@@ -53,6 +53,9 @@ Changed
 -  The warning about parameters close to the limits after CMA-ES is written by
    the iterator of the optimization. Code that uses ``CMAESOptimizer`` directly
    no longer gets it.
+-  The ``use_symmetry`` setting of :ref:`vlj_config` is no longer marked as
+   experimental: tests show that the amplitudes, the *R* factor and its gradient
+   agree with and without it, also for 3-fold symmetry (#43).
 -  The progress of CMA-ES is written to the log file.
 -  The plots that show how the parameters depend on each other
    (``parameter_space_*.pdf``) are more compact.
@@ -108,6 +111,16 @@ versions given for each of them.
    0.10.0 are affected if the outermost atoms move along *z*. The error of the
    intensities was about 1 % for a movement of 0.02 Å, and 3 % for 0.06 Å, in a
    test on Ag(100). The effect on the *R* factor was small.
+-  With ``use_symmetry True`` (the default in :ref:`vlj_config`), the
+   amplitudes of atoms that are related to another atom by a rotation other than
+   180° or by a mirror that is not along *x* or *y*, and of displaced atoms on
+   mirror lines, are right (#43). Before, they were wrong without an error
+   message, e.g., on slabs with p3 or p3m1 symmetry. All versions up to 0.10.0
+   are affected. ``use_symmetry False`` is not affected.
+-  With ``use_symmetry True``, atoms that a ``CONSTRAIN`` line of
+   DISPLACEMENTS links by a matrix that involves *z*, shears or scales the
+   displacements get the right amplitudes. Before, they were wrong without an
+   error message.
 -  The ``recalc_ref_t_matrices True`` setting of :ref:`vlj_config` works for
    sites with more than one element or with vacancies. Before, the results were
    meaningless. Versions 0.8.0 to 0.10.0 are affected, and 0.7.0 and 0.7.1 with

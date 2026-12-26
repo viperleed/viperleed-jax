@@ -15,6 +15,8 @@ from viperleed.calc import LOGGER as logger
 from viperleed_jax import atomic_units
 from viperleed_jax.lib import math
 from viperleed_jax.lib.tensor_leed.propagator import (
+    DETERMINANT_ATOL,
+    OPERATION_ATOL,
     calc_propagator,
     calculate_propagators,
     symmetry_operations,
@@ -65,6 +67,72 @@ def _shares_starting_displacement(node):
     common_start = np.linalg.pinv(weights) @ start
     return np.allclose(
         weights @ common_start, start, rtol=0, atol=_SAME_DISPLACEMENT
+    )
+
+
+def _orthogonal_in_plane_operation(operation):
+    """Return the orthogonal operation that acts like `operation`.
+
+    Orthogonal operations are returned unchanged. A projection (singular
+    values 1 and 0), which links atoms sitting on a mirror line, is replaced
+    by its orthogonal polar factor. A zero operation, which links atoms only
+    along z, is replaced by the identity: these atoms have no in-plane
+    displacement.
+
+    Parameters
+    ----------
+    operation : numpy.ndarray, shape (2, 2)
+        The in-plane operation.
+
+    Returns
+    -------
+    numpy.ndarray, shape (2, 2)
+
+    Raises
+    ------
+    ValueError
+        If `operation` is singular, but neither zero nor a projection.
+    """
+    if np.allclose(operation, 0, rtol=0, atol=OPERATION_ATOL):
+        return np.eye(2)
+    if abs(np.linalg.det(operation)) > DETERMINANT_ATOL:
+        return operation
+    u, singular_values, vt = np.linalg.svd(operation)
+    if not np.allclose(
+        singular_values, (1.0, 0.0), rtol=0, atol=OPERATION_ATOL
+    ):
+        raise ValueError(
+            'A singular in-plane symmetry operation must be a projection '
+            f'(singular values 1 and 0), got {singular_values}.'
+        )
+    return u @ vt
+
+
+def _maps_propagator(operation):
+    """Return whether a propagator can be obtained with `operation`.
+
+    This needs an operation that keeps z and does not mix it with the in-plane
+    directions. Its in-plane block must be orthogonal, a projection or zero,
+    i.e., it must have no singular values other than 1 and 0.
+
+    Parameters
+    ----------
+    operation : numpy.ndarray, shape (3, 3)
+        The operation on displacements (z, x, y).
+
+    Returns
+    -------
+    bool
+    """
+    singular_values = np.linalg.svd(operation[1:, 1:], compute_uv=False)
+    z_parts = np.concatenate((operation[0], operation[1:, 0]))
+    return np.allclose(
+        z_parts, (1, 0, 0, 0, 0), rtol=0, atol=OPERATION_ATOL
+    ) and np.allclose(
+        singular_values,
+        np.round(singular_values).clip(0, 1),
+        rtol=0,
+        atol=OPERATION_ATOL,
     )
 
 
@@ -131,6 +199,18 @@ class Propagators(LinearPropagatedQuantity):
         """Set the tree for the derived quantity."""
         self.tree = self.parameter_space.geo_tree
 
+    def _get_shared_origin(self, node):
+        """Return the node below which `node` shares its propagator.
+
+        Leaves whose propagator cannot be obtained from that of the reference
+        leaf are their own origin, i.e., their propagator is calculated.
+        """
+        origin = super()._get_shared_origin(node)
+        operation = self._transformation_from_to(
+            self._reference_leaf(origin), node
+        ).weights
+        return origin if _maps_propagator(operation) else node
+
     @property
     def is_dynamic_propagator(self):
         return np.array(
@@ -161,8 +241,17 @@ class Propagators(LinearPropagatedQuantity):
         )
 
     def _propagator_rotation_factors(self):
+        # The operations of the tree act on displacements in the frame of
+        # the parameter tree, whereas propagators are calculated for
+        # displacements in atomic_units, which flip y. In that frame an
+        # operation R reads F @ R @ F, with F = diag(1, -1). F is orthogonal,
+        # so taking the polar factor commutes with this conjugation.
+        flip_y = np.diag([1.0, -1.0])
         ops = [
-            symmetry_operations(self.max_l_max, plane_sym_op)
+            symmetry_operations(
+                self.max_l_max,
+                flip_y @ _orthogonal_in_plane_operation(plane_sym_op) @ flip_y,
+            )
             for plane_sym_op in self.propagator_plane_symmetry_operations
         ]
         symmetry_tensors = np.array([op[0] for op in ops])
