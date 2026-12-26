@@ -29,6 +29,7 @@ from viperleed_jax.atom_basis import AtomBasis
 from viperleed_jax.lib.derived_quantities.propagtor import (
     PropagatorContext,
     Propagators,
+    _maps_propagator,
     _orthogonal_in_plane_operation,
 )
 from viperleed_jax.lib.math import spherical_harmonics_components
@@ -164,3 +165,16 @@ def test_singular_non_projection_raises():
     """A singular operation that is not a projection is rejected."""
     with pytest.raises(ValueError, match='projection'):
         _orthogonal_in_plane_operation(np.array([[2.0, 0.0], [0.0, 0.0]]))
+
+
+@pytest.mark.parametrize(
+    'singular_values',
+    ((1 + 9e-9, 1 + 9e-9), (1 - 9e-9, 1 - 9e-9), (1 + 9e-9, 9e-9), (9e-9, 0)),
+)
+def test_mappable_operation_has_tensor(singular_values):
+    """Operations at the edge of the tolerance are not rejected later on."""
+    in_plane = np.diag(singular_values)
+    operation = np.eye(3)
+    operation[1:, 1:] = in_plane
+    assert _maps_propagator(operation)
+    symmetry_operations(_L_MAX, _orthogonal_in_plane_operation(in_plane))

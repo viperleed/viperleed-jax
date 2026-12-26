@@ -15,6 +15,8 @@ from viperleed.calc import LOGGER as logger
 from viperleed_jax import atomic_units
 from viperleed_jax.lib import math
 from viperleed_jax.lib.tensor_leed.propagator import (
+    DETERMINANT_ATOL,
+    OPERATION_ATOL,
     calc_propagator,
     calculate_propagators,
     symmetry_operations,
@@ -68,10 +70,6 @@ def _shares_starting_displacement(node):
     )
 
 
-# Tolerance for determinants and singular values of in-plane operations
-_OPERATION_ATOL = 1e-8
-
-
 def _orthogonal_in_plane_operation(operation):
     """Return the orthogonal operation that acts like `operation`.
 
@@ -95,13 +93,13 @@ def _orthogonal_in_plane_operation(operation):
     ValueError
         If `operation` is singular, but neither zero nor a projection.
     """
-    if np.allclose(operation, 0, rtol=0, atol=_OPERATION_ATOL):
+    if np.allclose(operation, 0, rtol=0, atol=OPERATION_ATOL):
         return np.eye(2)
-    if abs(np.linalg.det(operation)) > _OPERATION_ATOL:
+    if abs(np.linalg.det(operation)) > DETERMINANT_ATOL:
         return operation
     u, singular_values, vt = np.linalg.svd(operation)
     if not np.allclose(
-        singular_values, (1.0, 0.0), rtol=0, atol=_OPERATION_ATOL
+        singular_values, (1.0, 0.0), rtol=0, atol=OPERATION_ATOL
     ):
         raise ValueError(
             'A singular in-plane symmetry operation must be a projection '
@@ -129,12 +127,12 @@ def _maps_propagator(operation):
     singular_values = np.linalg.svd(operation[1:, 1:], compute_uv=False)
     z_parts = np.concatenate((operation[0], operation[1:, 0]))
     return np.allclose(
-        z_parts, (1, 0, 0, 0, 0), rtol=0, atol=_OPERATION_ATOL
+        z_parts, (1, 0, 0, 0, 0), rtol=0, atol=OPERATION_ATOL
     ) and np.allclose(
         singular_values,
         np.round(singular_values).clip(0, 1),
         rtol=0,
-        atol=_OPERATION_ATOL,
+        atol=OPERATION_ATOL,
     )
 
 

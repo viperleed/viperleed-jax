@@ -182,6 +182,40 @@ def test_r_factor_and_gradient(inputs, tensors, settings, tmp_path):
     assert_close(np.asarray(grad_with), np.asarray(grad_without))
 
 
+def _fe2o3_propagators(state, block, path):
+    """Return propagators of Fe2O3(012) (pg) and geometry parameters.
+
+    The parameters are a random (seeded) point of the search block.
+    """
+    path.write_text(f'== SEARCH s\n{block}\n')
+    displacements = DisplacementsFile()
+    displacements.read(path)
+    slab, rpars = state
+    space = ParameterSpace(AtomBasis(slab), rpars)
+    space.apply_search_segment(displacements.next(0.9))
+    propagators = Propagators(
+        space,
+        kappa=np.array([1.1, 1.3]),
+        energies=np.arange(2.0),
+        batch_energies=1,
+        batch_atoms=1,
+        max_l_max=2,
+        use_symmetry=True,
+    )
+    geo_params = np.random.default_rng(0).uniform(
+        0.1, 0.9, space.n_param_split[1]
+    )
+    return propagators, jnp.asarray(geo_params)
+
+
+def _with_and_without_symmetry(propagators, geo_params):
+    results = []
+    for use_symmetry in (True, False):
+        propagators.use_symmetry = use_symmetry
+        results.append(np.asarray(propagators(geo_params, jnp.arange(2))))
+    return results
+
+
 @pytest.mark.parametrize(
     'matrix',
     (
@@ -200,32 +234,31 @@ def test_constrained_link(
     None of these matrices corresponds to a symmetry operation that maps the
     propagator of one atom onto that of the other.
     """
-    path = tmp_path / 'DISPLACEMENTS'
-    path.write_text(
-        '== SEARCH s\n= GEO_DELTA\nFe 1 xyz = -0.05 0.15\n'
-        f'= CONSTRAIN\ngeo Fe 3 = [{matrix}] Fe 1\n'
+    propagators, geo_params = _fe2o3_propagators(
+        fe2o3_012_converged_state_after_init,
+        '= GEO_DELTA\nFe 1 xyz = -0.05 0.15\n'
+        f'= CONSTRAIN\ngeo Fe 3 = [{matrix}] Fe 1',
+        tmp_path / 'DISPLACEMENTS',
     )
-    displacements = DisplacementsFile()
-    displacements.read(path)
-    slab, rpars = fe2o3_012_converged_state_after_init
-    space = ParameterSpace(AtomBasis(slab), rpars)
-    space.apply_search_segment(displacements.next(0.9))
-    propagators = Propagators(
-        space,
-        kappa=np.array([1.1, 1.3]),
-        energies=np.arange(2.0),
-        batch_energies=1,
-        batch_atoms=1,
-        max_l_max=2,
-        use_symmetry=True,
+    assert_close(*_with_and_without_symmetry(propagators, geo_params))
+
+
+def test_link_orthogonal_within_tolerance(
+    fe2o3_012_converged_state_after_init, tmp_path
+):
+    """A link that is accepted as orthogonal works, to its own accuracy."""
+    scale = 1 + 8e-9
+    propagators, geo_params = _fe2o3_propagators(
+        fe2o3_012_converged_state_after_init,
+        '= GEO_DELTA\nFe 1 xyz = -0.05 0.15\n= CONSTRAIN\n'
+        f'geo Fe 3 = [[{scale:.9f} 0 0] [0 {scale:.9f} 0] [0 0 1]] Fe 1',
+        tmp_path / 'DISPLACEMENTS',
     )
-    geo_params = jnp.asarray(
-        np.random.default_rng(0).uniform(0.1, 0.9, space.n_param_split[1])
-    )
-    with_symmetry = np.asarray(propagators(geo_params, jnp.arange(2)))
-    propagators.use_symmetry = False
-    assert_close(
-        with_symmetry, np.asarray(propagators(geo_params, jnp.arange(2)))
+    assert len(propagators.dynamic_reference_nodes) == 1
+    np.testing.assert_allclose(
+        *_with_and_without_symmetry(propagators, geo_params),
+        rtol=0,
+        atol=1e-8,
     )
 
 
