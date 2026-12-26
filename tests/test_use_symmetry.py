@@ -265,6 +265,65 @@ def test_link_orthogonal_within_tolerance(
     )
 
 
+@pytest.mark.parametrize(
+    ('start_is_linked', 'n_references'),
+    (
+        pytest.param(True, 1, id='linked start'),
+        pytest.param(False, 2, id='independent start'),
+    ),
+)
+@pytest.mark.parametrize(
+    'matrix',
+    (
+        pytest.param('[1 0 0] [0 1 0] [0 0 1]', id='identity'),
+        pytest.param('[1 0 0] [0 -1 0] [0 0 1]', id='mirror'),
+        pytest.param('[0 -1 0] [1 0 0] [0 0 1]', id='rotation'),
+    ),
+)
+def test_linked_groups(
+    matrix,
+    start_is_linked,
+    n_references,
+    fe2o3_012_converged_state_after_init,
+    monkeypatch,
+    tmp_path,
+):
+    """Symmetry groups linked in CONSTRAIN get correct propagators.
+
+    Fe 1 and Fe 3 each have a partner by the glide plane. The link makes all
+    four atoms share one propagator, if they also started from displacements
+    with this relation. Otherwise, only the partners share theirs.
+    """
+    state = fe2o3_012_converged_state_after_init
+    path = tmp_path / 'DISPLACEMENTS'
+    ranges = '= GEO_DELTA\nFe 1 xyz = -0.05 0.15'
+    linked = f'{ranges}\n= CONSTRAIN\ngeo Fe 3 = [{matrix}] Fe 1'
+    independent = f'{ranges}\nFe 3 xyz = -0.05 0.15'
+
+    # Start from a point of a previous block
+    previous, params = _fe2o3_propagators(
+        state, linked if start_is_linked else independent, path
+    )
+    starts = np.asarray(previous.tree(0.5 * params))
+    for leaf, start in zip(previous.tree.leaves, starts):
+        z, x, y = start
+        monkeypatch.setitem(
+            leaf.atom.atom.offset_geo, leaf.element, np.array([x, y, z])
+        )
+
+    propagators, geo_params = _fe2o3_propagators(state, linked, path)
+    np.testing.assert_allclose(
+        [leaf.starting_value for leaf in propagators.tree.leaves], starts
+    )
+    assert len(propagators.dynamic_reference_nodes) == n_references
+    displacements = np.asarray(propagators.tree(geo_params))
+    moving = propagators.is_dynamic_propagator
+    assert np.count_nonzero(moving) == 4
+    assert np.abs(displacements[moving]).min() > 1e-3
+    assert np.abs(starts[moving]).min() > 1e-3
+    assert_close(*_with_and_without_symmetry(propagators, geo_params))
+
+
 def test_scaling_operation_rejected():
     """An in-plane operation that scales displacements has no tensor."""
     with pytest.raises(ValueError, match='determinant'):
