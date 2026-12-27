@@ -16,7 +16,7 @@ coefficients (see also https://en.wikipedia.org/wiki/3-j_symbol). Note that the
 terms are often used interchangeably in LEED literature.
 
 We use the Sympy physics.wigner module to calculate the values and store them
-in a numpy .npy file.
+in a compressed numpy .npz file.
 
 Selection rules
 ---------------
@@ -38,7 +38,8 @@ part of the stored file.
 We employ a compressed storage scheme based on DOI:10.1137/S1064827503422932.
 
 This reduces the file size of the stored coefficients by about a factor of ~5
-for LMAX=18.
+for LMAX=18. Most items of the array are still NaN or zero, so compressing the
+file makes it much smaller again.
 
 Usage
 -----
@@ -51,12 +52,12 @@ With uv, there is no need to install anything first:
     uv run tools/precalculate_gaunt.py [-o OUTPUT]
 
 The script is not part of the package on purpose: importing viperleed_jax
-loads gaunt_coefficients.npy, i.e., the file that is created here. To update
+loads gaunt_coefficients.npz, i.e., the file that is created here. To update
 the coefficients of the package, write to
-src/viperleed_jax/gaunt_coefficients.npy.
+src/viperleed_jax/gaunt_coefficients.npz.
 """
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
+__authors__ = ('Alexandra M. Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
 __created__ = '2026-12-27'
 __copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
@@ -144,12 +145,12 @@ def main():
         '-o',
         '--output',
         type=Path,
-        default=Path('gaunt_coefficients.npy'),
-        help='the .npy file to write (default: %(default)s)',
+        default=Path('gaunt_coefficients.npz'),
+        help='the .npz file to write (default: %(default)s)',
     )
     file = parser.parse_args().output
-    if file.suffix != '.npy':
-        parser.error('OUTPUT must end with .npy')
+    if file.suffix != '.npz':
+        parser.error('OUTPUT must end with .npz')
     if not file.parent.is_dir():  # Don't fail only after the calculation
         parser.error(f'{file.parent} is not a directory')
 
@@ -158,12 +159,13 @@ def main():
     print(round(compressed_gaunt.nbytes / 1024**2, 2), 'MB in memory')
 
     # Save to file
-    np.save(file, compressed_gaunt)
+    np.savez_compressed(file, gaunt_coefficients=compressed_gaunt)
     # Size on disk
     print(round(file.stat().st_size / 1024**2, 2), 'MB on disk')
 
     # Load from file and check that it is the same
-    loaded = np.load(file)
+    with np.load(file) as stored:
+        loaded = stored['gaunt_coefficients']
     if not np.array_equal(compressed_gaunt, loaded, equal_nan=True):
         raise RuntimeError(f'{file} differs from the calculated coefficients')
     print(f'Saved {file} ({loaded.dtype})')
