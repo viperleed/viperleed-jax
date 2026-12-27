@@ -146,11 +146,16 @@ class TestFe2O3:
             ],
         ],
     )
-    def test_error_redundant_constraints(self, fe2o3_tree, constraints):
-        """Test that redundant constraints raise an error."""
-        with pytest.raises(ValueError, match='redundant'):  # noqa: PT012
-            for constraint in constraints:
-                fe2o3_tree.apply_explicit_constraint(ConstraintLine(constraint))
+    def test_redundant_constraints(self, fe2o3_tree, constraints, caplog):
+        """A redundant constraint gives a warning and changes nothing."""
+        *constraints, redundant = constraints
+        for constraint in constraints:
+            fe2o3_tree.apply_explicit_constraint(ConstraintLine(constraint))
+        assert 'redundant' not in caplog.text
+        nodes = list(fe2o3_tree.nodes)
+        fe2o3_tree.apply_explicit_constraint(ConstraintLine(redundant))
+        assert f'"{redundant}" are already linked' in caplog.text
+        assert fe2o3_tree.nodes == nodes
 
     @pytest.mark.parametrize(
         'bounds_line,implicit_dof',
