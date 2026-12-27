@@ -1,7 +1,8 @@
 """Module t-matrix."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2025-06-24'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 
 
 from dataclasses import dataclass, field
@@ -36,6 +37,23 @@ from viperleed_jax.transformation_tree.linear_transformer import LinearMap
 )
 @dataclass
 class TMatrixContext:
+    """Data that `calculate_t_matrices` needs besides the vibrations.
+
+    Attributes
+    ----------
+    energies : array, shape (n_energies,)
+        The energies in Hartree.
+    static_t_matrices : array, shape (n_energies, n_static, l_max + 1)
+        Pre-calculated static t-matrices. Empty if there are none.
+    dynamic_site_elements : tuple of SiteEl
+        The site-element of each dynamic t-matrix. Static for JAX.
+    t_matrix_id : array of int, shape (n_scatterers,)
+        For each scatterer, the index of its t-matrix among the dynamic or
+        the static ones.
+    is_dynamic_mask : array of bool, shape (n_scatterers,)
+        For each scatterer, whether its t-matrix is dynamic.
+    """
+
     energies: jnp.ndarray
     static_t_matrices: jnp.ndarray
     dynamic_site_elements: jnp.ndarray = field(metadata={'static': True})
@@ -44,6 +62,27 @@ class TMatrixContext:
 
 
 class TMatrix(LinearPropagatedQuantity):
+    """Vibration-dependent atomic t-matrices of all scatterers.
+
+    The t-matrices of scatterers with fixed vibration amplitudes (static)
+    are calculated once, during initialization. The others (dynamic) are
+    calculated in each call. Scatterers with linked vibration amplitudes
+    can share a t-matrix.
+
+    Parameters
+    ----------
+    parameter_space : ParameterSpace
+        The parameter space, with all trees finalized.
+    energies : array, shape (n_energies,)
+        The energies of the reference calculation in Hartree.
+    phaseshifts : Phaseshifts
+        The phaseshifts, interpolated to `energies`.
+    batch_energies : int
+        Number of energies to process at once.
+    max_l_max : int
+        Highest angular momentum quantum number.
+    """
+
     def __init__(
         self,
         parameter_space,
@@ -78,14 +117,17 @@ class TMatrix(LinearPropagatedQuantity):
 
     @property
     def n_dynamic_t_matrices(self):
+        """Number of independent dynamic t-matrices."""
         return self.n_dynamic_values
 
     @property
     def n_static_t_matrices(self):
+        """Number of independent static t-matrices."""
         return self.n_static_values
 
     @property
     def static_t_matrix_inputs(self):
+        """Site-element and vibration amplitude of each static t-matrix."""
         # NB: includes offsets
         return [
             (node.site_element, vib_amp.item())
@@ -97,18 +139,22 @@ class TMatrix(LinearPropagatedQuantity):
 
     @property
     def dynamic_t_matrix_site_elements(self):
+        """Site-element of each dynamic t-matrix."""
         return tuple(node.site_element for node in self.dynamic_reference_nodes)
 
     @property
     def t_matrix_map(self):
+        """For each scatterer, 'static' or 'dynamic' and the t-matrix index."""
         return self.static_dynamic_map
 
     @property
     def is_dynamic_t_matrix(self):
+        """Mask of scatterers whose t-matrix is dynamic."""
         return np.array([val == 'dynamic' for (val, id) in self.t_matrix_map])
 
     @property
     def t_matrix_id(self):
+        """Index of each scatterer's t-matrix among dynamic or static ones."""
         return np.array([id for (val, id) in self.t_matrix_map])
 
     def __call__(self, vib_params, l_max, energy_ids):

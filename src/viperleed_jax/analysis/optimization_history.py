@@ -1,7 +1,8 @@
 """Module optimization.history."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2025-03-11'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 
@@ -105,25 +106,30 @@ class OptimizationHistory:
 
     @property
     def duration(self):
+        """Time in seconds from the start to the last recorded step."""
         if not self._data['timestamps']:
             return 0.0
         return self._data['timestamps'][-1] - self._start_time
 
     @property
     def x_history(self):
+        """Parameters of all steps, shape (n_steps, pop_size, n_params)."""
         return np.array(self._data['x'])
 
     @property
     def R_history(self):
+        """R factors of all steps, shape (n_steps, pop_size)."""
         return np.array(self._data['R'])
 
     @property
     def R_running_min(self):
+        """Lowest R factor found up to each step, shape (n_steps,)."""
         min_R_per_gen = np.nanmin(self.R_history, axis=1)
         return np.fmin.accumulate(min_R_per_gen)
 
     @property
     def relative_times(self):
+        """Time in seconds from the start to each step, shape (n_steps,)."""
         return np.array(
             [
                 timestamp - self._start_time

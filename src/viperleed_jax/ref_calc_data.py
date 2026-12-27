@@ -1,8 +1,8 @@
 """Module data_structures."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-04-29'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 from dataclasses import dataclass
@@ -42,6 +42,31 @@ from viperleed_jax.dense_quantum_numbers import (
 )
 @dataclass
 class RefCalcParams:
+    """Parameters of the reference calculation.
+
+    All fields are static metadata for JAX, i.e., they are not traced.
+    Energies and potentials are in Hartree, wave vectors in atomic units.
+
+    Attributes
+    ----------
+    energies : numpy.ndarray, shape (n_energies,)
+        Electron energies inside the crystal, i.e., relative to the
+        muffin-tin zero.
+    v0i : float
+        Imaginary part of the inner potential (independent of energy).
+    v0r : numpy.ndarray, shape (n_energies,)
+        Real part of the inner potential.
+    kx_in, ky_in : numpy.ndarray, shape (n_energies, n_beams)
+        In-plane wave-vector components stored in the tensor files for
+        each beam.
+    lmax : sequence of int, length n_energies
+        Highest angular momentum quantum number used at each energy.
+    n_tensors : int
+        Number of tensor files, i.e., of non-bulk atoms.
+    n_beams : int
+        Number of diffracted beams.
+    """
+
     energies: np.ndarray
     v0i: float
     v0r: np.ndarray
@@ -68,6 +93,7 @@ class RefCalcParams:
 
     @property
     def needed_lmax(self):
+        """Sorted list of the distinct LMAX values."""
         return sorted(set(self.lmax))
 
     @property
@@ -80,10 +106,12 @@ class RefCalcParams:
         return np.argsort(energy_ids)
 
     def energy_ids_for_lmax(self, l):
+        """Return the indices of the energies that use LMAX = `l`."""
         return np.where(self.lmax == l)[0]
 
     @property
     def incident_energy_ev(self):
+        """Kinetic energies of the incident electrons in vacuum, in eV."""
         return (self.energies - self.v0r) * HARTREE
 
     @property
@@ -93,6 +121,7 @@ class RefCalcParams:
 
     @property
     def max_lmax(self):
+        """Highest LMAX of all energies."""
         return max(self.lmax)
 
 
@@ -108,6 +137,25 @@ class RefCalcParams:
 )
 @dataclass
 class RefCalcOutput:
+    """Amplitudes and t-matrices from the reference calculation.
+
+    All fields are JAX arrays that can be traced. Below, n_lm is
+    (max_lmax + 1)**2, the size of the dense (l, m) index.
+
+    Attributes
+    ----------
+    ref_amps : jax.Array, shape (n_energies, n_beams)
+        Complex beam amplitudes of the reference structure.
+    t_matrices : jax.Array, shape (n_energies, n_tensors, max_lmax + 1)
+        Atomic t-matrices of the reference structure.
+    in_amps : jax.Array, shape (n_energies, n_tensors, n_lm)
+        Tensor amplitudes of the incident beam at each atom.
+    out_amps : jax.Array, shape (n_energies, n_tensors, n_beams, n_lm)
+        Tensor amplitudes of the outgoing beams at each atom. As prepared
+        by `process_tensors`, i.e., with m replaced by -m and multiplied by
+        (-1)**m.
+    """
+
     ref_amps: jax.Array
     t_matrices: jax.Array
     in_amps: jax.Array
@@ -133,21 +181,33 @@ class RefCalcOutput:
 
 
 def process_tensors(tensors, fix_lmax=False):
-    """TODO.
+    """Combine the tensor files of all atoms into arrays.
+
+    Checks that the tensor files are consistent, crops LMAX-dependent
+    quantities to the highest LMAX needed, and brings the amplitudes of the
+    outgoing beams into the form needed for delta amplitudes.
 
     Parameters
     ----------
-    tensors : tuple of TensorFileData
-        _description_
+    tensors : sequence of TensorFileData
+        Contents of the tensor files, one per non-bulk atom.
     fix_lmax : bool or int, optional
         Fixes LMAX to a constant (energy-independent) value. If an integer,
         uses this value for LMAX. If True, uses the maximum LMAX of the
         tensor files. By default False.
 
+    Returns
+    -------
+    calc_params : RefCalcParams
+        Parameters of the reference calculation.
+    ref_calc_output : RefCalcOutput
+        Amplitudes and t-matrices of the reference calculation.
+
     Raises
     ------
     ValueError
-        If the consistency checks for the tensors fails.
+        If the tensor files are inconsistent, or if the imaginary part of the
+        inner potential depends on energy.
     """
     # Check consistency of tensor files
     for comp_tensor in tensors[1:]:

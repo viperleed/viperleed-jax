@@ -1,8 +1,8 @@
 """Module meta_parameters."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-10-01'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import numpy as np
@@ -60,14 +60,17 @@ class MetaTree(LinearTree):
         self.nodes.append(free_constraint_node)
 
     def apply_bounds(self, rpars):
+        """Apply the bounds of V0r, given by IV_SHIFT_RANGE in `rpars`."""
         self._bound_V0r_from_rpars(rpars)
 
     def apply_implicit_constraints(self):
+        """Raise, as meta parameters do not have implicit constraints."""
         raise NotImplementedError(
             'Meta parameters do not have implicit constraints.'
         )
 
     def apply_explicit_constraint(self):
+        """Raise, as meta parameters do not have explicit constraints."""
         raise NotImplementedError(
             'Meta parameters do not have explicit constraints.'
         )

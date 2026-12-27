@@ -1,8 +1,8 @@
 """Module lib_math."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
+__authors__ = ('Alexandra M. Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
 __created__ = '2024-01-02'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 from functools import partial
@@ -184,6 +184,7 @@ def cart_to_polar_2(c):
 
 @cart_to_polar_2.defjvp
 def cart_to_polar_jacobian(primals, tangents):
+    """Evaluate the derivative terms for the JVP of `cart_to_polar_2`."""
     (z, x, y) = primals
     (dz, dx, dy) = tangents
     r, theta, phi = cart_to_polar(primals)
@@ -202,6 +203,7 @@ def cart_to_polar_jacobian(primals, tangents):
 
 
 def spherical_to_cart(spherical_coordinates):
+    """Convert (r, theta, phi) to cartesian LEED coordinates (z, x, y)."""
     r, theta, phi = spherical_coordinates
     x = r * jnp.sin(theta) * jnp.cos(phi)
     y = r * jnp.sin(theta) * jnp.sin(phi)

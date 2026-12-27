@@ -1,7 +1,7 @@
 """Module propagators."""
 
 __authors__ = (
-    'Alexandra Mia Imre (@alexmiame)',
+    'Alexandra M. Imre (@alexmiame)',
     'Paul Haidegger (@Paulhai7)',
     'Florian Kraushofer (@fkraushofer)',
 )
@@ -28,6 +28,28 @@ from viperleed_jax.lib.math import (
 
 
 def calc_propagator(LMAX, c, c_sph_harm_components, kappa):
+    """Calculate the propagator for one displacement at one energy.
+
+    Parameters
+    ----------
+    LMAX : int
+        Maximum angular momentum quantum number.
+    c : array, shape (3,)
+        Displacement (z, x, y) in internal units, see
+        `atomic_units.to_internal_displacement_vector`.
+    c_sph_harm_components : array
+        Spherical harmonics for `c`, as returned by
+        `spherical_harmonics_components`. Passed in rather than computed
+        here: they do not depend on the energy, so we can compute them
+        beforehand and reuse for all energies.
+    kappa : complex
+        Wave number in atomic units.
+
+    Returns
+    -------
+    array, shape ((LMAX + 1)**2, (LMAX + 1)**2)
+        The propagator. The identity for a vanishing displacement.
+    """
     c_norm = safe_norm(c)
 
     BJ = bessel(kappa * c_norm, 2 * LMAX)
@@ -82,7 +104,7 @@ DETERMINANT_ATOL = 3 * OPERATION_ATOL
 
 
 def symmetry_operations(l_max, plane_symmetry_operation):
-    """_summary_
+    """Return the factors that apply an in-plane operation to a propagator.
 
     Parameters
     ----------
@@ -174,6 +196,37 @@ def calculate_propagators(
     l_max,
     use_symmetry=True,
 ):
+    """Calculate the propagators of all scatterers.
+
+    Parameters
+    ----------
+    propagtor_context : PropagatorContext
+        Static propagators and the data to map propagators to scatterers.
+    displacements : array, shape (n_displacements, 3)
+        Displacements (z, x, y) in internal units, see
+        `atomic_units.to_internal_displacement_vector`. One per dynamic
+        propagator with `use_symmetry`, otherwise one per scatterer.
+    energy_indices : array of int
+        Indices of the energies for which to calculate propagators.
+    batch_energies : int
+        Number of energies to process at once. Compiled as static argument.
+    batch_atoms : int
+        Number of displacements to process at once. Compiled as static
+        argument.
+    l_max : int
+        Maximum angular momentum quantum number. Compiled as static
+        argument.
+    use_symmetry : bool, optional
+        Whether to combine the dynamic propagators with the static ones,
+        and to obtain those of linked scatterers by symmetry. If False,
+        return the propagators for `displacements` directly. Compiled as
+        static argument. By default True.
+
+    Returns
+    -------
+    array, shape (n_indices, n_scatterers, (l_max + 1)**2, (l_max + 1)**2)
+        The propagators.
+    """
     # We want the final result indexed as (energies, atom_basis, lm, l'm')
     energy_indices = jnp.array(energy_indices)
 

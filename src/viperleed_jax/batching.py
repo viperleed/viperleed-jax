@@ -1,8 +1,8 @@
 """Module parameter_space."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-08-30'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import numpy as np
@@ -59,6 +59,28 @@ class Batch:  # TODO: could be a dataclass
 
 
 class Batching:
+    """Split the energies into batches with the same l_max.
+
+    Parameters
+    ----------
+    energies : array
+        The energies to distribute over batches.
+    l_max_per_energy : sequence of int
+        The l_max of each energy, in ascending order.
+
+    Attributes
+    ----------
+    max_l_max : int
+        The highest l_max of all energies.
+    batches : tuple of Batch
+        One batch per distinct l_max, in ascending order of l_max.
+
+    Raises
+    ------
+    ValueError
+        If `l_max_per_energy` is not in ascending order.
+    """
+
     def __init__(self, energies, l_max_per_energy):
         # l_max_per_energy must be in ascending order
         if not all(
@@ -72,6 +94,7 @@ class Batching:
         self.batches = self.create_batches(energies)
 
     def create_batches(self, energies):
+        """Return one Batch per distinct l_max, in ascending order of l_max."""
         batches = []
         # iterate over the energies and create batches
         needed_l_max = set(self.l_max_per_energy)
