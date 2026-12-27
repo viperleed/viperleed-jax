@@ -6,7 +6,7 @@ import pytest
 from viperleed.calc.lib.matrix import rotation_matrix_order
 
 from viperleed_jax.atomic_units import kappa
-from viperleed_jax.lib.math import spherical_harmonics_components
+from viperleed_jax.lib.math import EPS, spherical_harmonics_components
 from viperleed_jax.lib.tensor_leed.propagator import (
     calc_propagator,
     symmetry_operations,
@@ -68,12 +68,25 @@ JIT_JAC_KAPPA_CALC_PROPAGATOR = jax.jit(
 )
 
 
-def _abs_calc_propagator(l_max, vec, vec_sph_harm_components, kappa):
-    return abs(calc_propagator(l_max, vec, vec_sph_harm_components, kappa))
+def _propagator_of_displacement(l_max, vec, kappa):
+    """Return the propagator, with the harmonics calculated from vec."""
+    # The harmonics depend on vec: derivatives must include them
+    components = spherical_harmonics_components(l_max, vec)
+    return calc_propagator(l_max, vec, components, kappa)
 
 
-JIT_JAC_ABS_DISP_CALC_PROPAGATOR = jax.jit(
-    jax.jacrev(_abs_calc_propagator, argnums=1), static_argnums=(0,)
+def _abs_propagator_of_displacement(l_max, vec, kappa):
+    return abs(_propagator_of_displacement(l_max, vec, kappa))
+
+
+JIT_PROPAGATOR_OF_DISP = jax.jit(
+    _propagator_of_displacement, static_argnums=(0,)
+)
+JIT_JAC_DISP = jax.jit(
+    jax.jacfwd(_propagator_of_displacement, argnums=1), static_argnums=(0,)
+)
+JIT_JAC_ABS_DISP = jax.jit(
+    jax.jacfwd(_abs_propagator_of_displacement, argnums=1), static_argnums=(0,)
 )
 
 TEST_DISP_VECTORS = (
@@ -181,24 +194,57 @@ class TestPropagator:
     def test_displacement_jacobian(
         self, disp_vector, stored_propagator_disp_jacobians
     ):
-        """Check if the jit compiled function gives the same result."""
+        """Compare the derivative of |propagator| to the stored one."""
         n_vector, disp_vector = disp_vector
         (
-            stored_propagators,
+            stored_jacobians,
             l_max,
             energy,
             v_imag,
         ) = stored_propagator_disp_jacobians
-        reference_value = stored_propagators[n_vector]
-        # spherical harmonics components
-        sp_harm_components = spherical_harmonics_components(l_max, disp_vector)
+        args = l_max, disp_vector, kappa(energy, v_imag)
 
-        # calculate the propagator
-        propagator_jac = JIT_JAC_ABS_DISP_CALC_PROPAGATOR(
-            l_max, disp_vector, sp_harm_components, kappa(energy, v_imag)
+        # The absolute value has no derivative where the propagator is zero
+        # (up to rounding), see test_displacement_jacobian_finite_differences
+        is_nonzero = abs(JIT_PROPAGATOR_OF_DISP(*args)) > 1e-14
+        assert JIT_JAC_ABS_DISP(*args)[is_nonzero] == pytest.approx(
+            stored_jacobians[n_vector][is_nonzero], rel=5e-5, abs=1e-7
         )
-        assert propagator_jac == pytest.approx(
-            reference_value, rel=5e-5, abs=1e-7
+
+    @pytest.mark.parametrize(
+        'disp_vector',
+        [
+            pytest.param(
+                vector,
+                marks=pytest.mark.xfail(
+                    reason='In-plane derivatives of the spherical harmonics '
+                    'are zero for displacements along z',
+                    strict=True,
+                ),
+            )
+            if not vector[1:].any()
+            else vector
+            for vector in TEST_DISP_VECTORS
+        ],
+        ids=str,
+    )
+    def test_displacement_jacobian_finite_differences(self, disp_vector):
+        """Compare all elements of the derivative to central differences."""
+        l_max = 8
+        kappa_ = kappa(1.0, 1.0)
+        step = 1e-4
+        differences = [
+            JIT_PROPAGATOR_OF_DISP(l_max, disp_vector + shift, kappa_)
+            - JIT_PROPAGATOR_OF_DISP(l_max, disp_vector - shift, kappa_)
+            for shift in step * np.eye(3)
+        ]
+        expected = np.stack(differences, axis=-1) / (2 * step)
+        # The error of the differences is of the order of step**2 = 1e-8. EPS,
+        # which `bessel` adds to its argument, changes the derivatives by
+        # about EPS / |disp_vector|.
+        tolerance = 1e-7 + EPS / np.linalg.norm(disp_vector)
+        assert JIT_JAC_DISP(l_max, disp_vector, kappa_) == pytest.approx(
+            expected, rel=0, abs=tolerance
         )
 
 
