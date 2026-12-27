@@ -14,7 +14,8 @@ import numpy as np
 from jax import jit, vmap
 
 from viperleed_jax.dense_quantum_numbers import (
-    DENSE_QUANTUM_NUMBERS,
+    DENSE_L,
+    DENSE_M,
     MAXIMUM_LMAX,
 )
 
@@ -23,10 +24,13 @@ _REDUCED_GAUNT_COEFFICIENTS = jnp.load(
     Path(__file__).parent / 'gaunt_coefficients.npy', allow_pickle=False
 )
 
-_DENSE_L_2D = DENSE_QUANTUM_NUMBERS[MAXIMUM_LMAX][:, :, 0]
-_DENSE_LP_2D = DENSE_QUANTUM_NUMBERS[MAXIMUM_LMAX][:, :, 1]
-_DENSE_M_2D = DENSE_QUANTUM_NUMBERS[MAXIMUM_LMAX][:, :, 2]
-_DENSE_MP_2D = DENSE_QUANTUM_NUMBERS[MAXIMUM_LMAX][:, :, 3]
+# (l, m) for the rows and (l', m') for the columns
+_DENSE_L_2D, _DENSE_LP_2D = np.meshgrid(
+    DENSE_L[MAXIMUM_LMAX], DENSE_L[MAXIMUM_LMAX], indexing='ij'
+)
+_DENSE_M_2D, _DENSE_MP_2D = np.meshgrid(
+    DENSE_M[MAXIMUM_LMAX], DENSE_M[MAXIMUM_LMAX], indexing='ij'
+)
 
 
 def find_index(
