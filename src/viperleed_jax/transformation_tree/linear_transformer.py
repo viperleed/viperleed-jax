@@ -1,8 +1,8 @@
 """Module linear_transformer."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-10-07'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 from abc import ABC, abstractmethod
@@ -195,6 +195,7 @@ class AffineTransformer(Transformer):
         )
 
     def boolify(self):
+        """Return a transformer with weights and biases converted to bool."""
         return AffineTransformer(
             np.bool_(self.weights), np.bool_(self.biases), self.out_reshape
         )

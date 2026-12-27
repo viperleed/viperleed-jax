@@ -1,8 +1,8 @@
 """Module occ_parameters."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-09-08'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import numpy as np
@@ -160,7 +160,9 @@ class OccTotalOccupationConstraint(OccConstraintNode):
 class OccTree(DisplacementTree):
     r"""Tree for occupational parameters.
 
-    TODO
+    Calling the tree returns the occupation of each scatterer. Scatterers
+    whose occupation does not depend on a free parameter keep their
+    reference occupation.
 
     Parameters
     ----------
@@ -319,6 +321,7 @@ class OccTree(DisplacementTree):
 
     @property
     def ref_calc_values(self):
+        """Return the reference occupations for all leaves."""
         return self._ref_occupations
 
     def _parameter_name(self, leaf, test_array):

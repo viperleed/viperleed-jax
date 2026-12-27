@@ -1,8 +1,8 @@
 """Module parameter_space."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-09-02'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import logging
@@ -36,7 +36,36 @@ from viperleed_jax.transformation_tree.nodes import LinearConstraintNode
 class ParameterSpace:
     """Parameter space for the LEED calculator.
 
-    TODO
+    Holds one transformation tree each for V0r (meta parameters), geometry,
+    vibrations, and occupations. The trees map the free parameters, which are
+    normalized to the range from 0 to 1, to the physical parameters of each
+    scatterer. Symmetry constraints are set up during initialization. Offsets
+    and the constraints and ranges of a search block are added with
+    `apply_offsets` and `apply_search_segment`.
+
+    Vectors of free parameters are always in the order V0r, geometry,
+    vibrations, occupations.
+
+    Parameters
+    ----------
+    atom_basis : AtomBasis
+        The scatterers that the parameters describe.
+    rpars : Rparams
+        The run parameters from viperleed.calc. Used for the range of V0r and
+        its best value from a previous optimization.
+
+    Attributes
+    ----------
+    meta_tree : MetaTree
+        Tree for V0r.
+    geo_tree : GeoTree
+        Tree for the displacements.
+    vib_tree : VibTree
+        Tree for the vibration amplitudes.
+    occ_tree : OccTree
+        Tree for the occupations.
+    trees : tuple
+        All trees, in the order of the free parameters.
 
     Notes
     -----
@@ -168,10 +197,12 @@ class ParameterSpace:
 
     @property
     def dynamic_displacements_transformers(self):
+        """Transformers for dynamic displacements, from the geometry tree."""
         return self.geo_tree.dynamic_displacements_transformers()
 
     @property
     def v0r_transformer(self):
+        """Function that returns the transformer from V0r parameters to V0r."""
         return self.meta_tree.collapsed_transformer
 
     @property
@@ -186,7 +217,7 @@ class ParameterSpace:
 
     @property
     def n_user_constrained_params(self):
-        """Returns the total number of free parameters in the parameter space."""
+        """Returns the number of parameters left after user constraints."""
         if not self._displacements_applied:
             raise ValueError(
                 'Displacements must be applied before counting '
@@ -229,48 +260,59 @@ class ParameterSpace:
 
     @property
     def n_atom_basis(self):
+        """Number of scatterers in the atom basis."""
         return len(self.atom_basis)
 
     @property
     def propagator_plane_symmetry_operations(self):
+        """In-plane symmetry operations of the leaves of the geometry tree."""
         return self.geo_tree.leaf_plane_symmetry_operations
 
     @property
     def site_elements(self):
+        """All combinations of site and element in the atom basis."""
         return self.atom_basis.site_elements
 
     @property
     def is_dynamic_scatterer(self):
+        """Mask of scatterers with a dynamic t-matrix or propagator."""
         return np.logical_or(
             self.is_dynamic_t_matrix, self.is_dynamic_propagator
         )
 
     @property
     def dynamic_scatterer_id(self):
+        """Indices of the dynamic scatterers in the atom basis."""
         return np.arange(self.n_atom_basis)[self.is_dynamic_scatterer]
 
     @property
     def static_scatterer_id(self):
+        """Indices of the static scatterers in the atom basis."""
         return np.arange(self.n_atom_basis)[~self.is_dynamic_scatterer]
 
     @property
     def dynamic_scatterer_propagator_id(self):
+        """Propagator indices of the dynamic scatterers."""
         return self.propagator_id[self.is_dynamic_scatterer]
 
     @property
     def dynamic_scatterer_t_matrix_id(self):
+        """Indices of the t-matrices of the dynamic scatterers."""
         return self.t_matrix_id[self.is_dynamic_scatterer]
 
     @property
     def n_dynamic_scatterers(self):
+        """Number of dynamic scatterers."""
         return np.sum(self.is_dynamic_scatterer)
 
     @property
     def n_static_scatterers(self):
+        """Number of static scatterers."""
         return np.sum(~self.is_dynamic_scatterer)
 
     @property
     def n_param_split(self):
+        """Numbers of free parameters, in the order (V0r, geo, vib, occ)."""
         return tuple(
             sum(root.dof for root in tree.roots) for tree in self.trees
         )
@@ -326,7 +368,8 @@ class ParameterSpace:
         Returns
         -------
         fn: Callable
-            A function free_params -> (v0r_params, vib_params, geo_params, occ_params)
+            A function
+            free_params -> (v0r_params, geo_params, vib_params, occ_params)
         """
         n_split = self.n_param_split
         n_total = self.n_free_params

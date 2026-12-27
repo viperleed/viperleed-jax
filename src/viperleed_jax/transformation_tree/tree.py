@@ -1,11 +1,11 @@
 """Module parameter_space."""
 
 __authors__ = (
-    'Alexandra Mia Imre (@alexmiame)',
+    'Alexandra M. Imre (@alexmiame)',
     'Florian Kraushofer (@fkraushofer)',
 )
 __created__ = '2024-10-07'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 
@@ -65,10 +65,28 @@ class ConstructionOrder(IntEnum):
 
 
 class ZonotopeAccumulator:
+    """Collect the ranges for each root node, combining those of one root."""
+
     def __init__(self):
         self._accumulated = {}
 
     def add(self, key, zonotope, name):
+        """Add a zonotope to those already stored for `key`.
+
+        Parameters
+        ----------
+        key : hashable
+            The node to which the range applies.
+        zonotope : Zonotope
+            The range to add.
+        name : str
+            Name of the range. Names of combined ranges are joined.
+
+        Raises
+        ------
+        ValueError
+            If the zonotope is not orthogonal to the one stored for `key`.
+        """
         if key not in self._accumulated:
             self._accumulated[key] = (zonotope, name)
             return
@@ -256,6 +274,7 @@ class LinearTree(InvertibleTransformationTree):
         ]
 
     def collapsed_transformer(self):
+        """Return the transformer from the root to all leaves."""
         return self.root.collapse_transformer()
 
     @property
@@ -592,6 +611,13 @@ class DisplacementTree(LinearTree):
         """Create a zonotope for the leaf node from a bounds line."""
 
     def apply_bounds_line(self, bounds_line):
+        """Interpret a line with ranges, and store them for `apply_bounds`.
+
+        Parameters
+        ----------
+        bounds_line : GeoDeltaLine, VibDeltaLine or OccDeltaLine
+            The parsed line from the DISPLACEMENTS file.
+        """
         # resolve targets
         _, target_roots_and_primary_leaves = self._get_leaves_and_roots(
             bounds_line.targets
@@ -670,6 +696,7 @@ class DisplacementTree(LinearTree):
         return self.ref_calc_values
 
     def get_parameter_names(self):
+        """Return a descriptive name for each free parameter of the tree."""
         if not self.finalized:
             raise ValueError(
                 'Tree must be finalized before generating parameter names.'

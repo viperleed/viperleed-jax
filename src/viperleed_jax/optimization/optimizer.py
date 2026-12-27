@@ -2,9 +2,10 @@
 
 __authors__ = (
     'Paul Haidegger (@PaulHai7)',
-    'Alexandra Mia Imre (@alexmiame)',
+    'Alexandra M. Imre (@alexmiame)',
 )
 __created__ = '2024-11-20'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 
@@ -36,6 +37,16 @@ class EarlyStopper:
         self.prev_val = None
 
     def __call__(self, intermediate_result):
+        """Stop the optimizer if the function value changed by less than ftol.
+
+        The change is relative to the previous value, or absolute if that is
+        smaller than one.
+
+        Raises
+        ------
+        StopIteration
+            If the change is below ftol. Tells SciPy to stop.
+        """
         val = intermediate_result.fun
         if self.prev_val is not None:
             rel_change = abs(self.prev_val - val) / max(1.0, abs(self.prev_val))
@@ -182,15 +193,18 @@ class SciPyOptimizerBase:
         self._scale = np.where(std > 0, np.maximum(std, _MIN_SCALE), 1.0)
 
     def transform_bounds(self, x0):
+        """Return the bounds in the coordinates y of the optimizer."""
         bounds = [(0, 1)] * len(x0) if self.bounds is None else self.bounds
         x_min, x_max = np.array(bounds).T
         # The scale is positive: the transformed bounds keep their order
         return list(zip(self._scale * (x_min - x0), self._scale * (x_max - x0)))
 
     def transform_x(self, y, x0):
+        """Convert the optimizer coordinates `y` to parameters x."""
         return x0 + y / self._scale
 
     def transform_grad(self, grad_x):
+        """Convert a gradient with respect to x to one with respect to y."""
         return grad_x / self._scale
 
     def _warn_if_stalled(self, result):
@@ -215,6 +229,24 @@ class SciPyOptimizerBase:
 
 
 class SciPyNonGradOptimizer(SciPyOptimizerBase, NonGradOptimizer):
+    """Base class for SciPy optimizers without a user-supplied gradient.
+
+    Subclasses set the SciPy method, and may set `jac_strategy` to a
+    finite-difference scheme for methods that need a gradient.
+
+    Parameters
+    ----------
+    fun : callable
+        Objective function.
+    bounds : sequence of tuple, optional
+        Lower and upper bound of each parameter. By default (0, 1).
+    cholesky : numpy.ndarray, optional
+        Cholesky factor of the CMA-ES covariance, used to scale the
+        parameters. By default, they are not scaled.
+    **kwargs
+        Further options, e.g., `ftol` and `maxiter`.
+    """
+
     jac_strategy = None
 
     def __init__(self, fun, bounds=None, cholesky=None, **kwargs):
@@ -224,6 +256,18 @@ class SciPyNonGradOptimizer(SciPyOptimizerBase, NonGradOptimizer):
         )
 
     def __call__(self, x0):
+        """Minimize the objective function, starting from `x0`.
+
+        Parameters
+        ----------
+        x0 : numpy.ndarray
+            The normalized start parameters.
+
+        Returns
+        -------
+        OptimizationHistory
+            All function evaluations, and the final message.
+        """
         self._set_cholesky_related(x0)
         logger.info(self._start_message())
         opt_history = OptimizationHistory()
@@ -272,6 +316,27 @@ class SciPyNonGradOptimizer(SciPyOptimizerBase, NonGradOptimizer):
 
 
 class SciPyGradOptimizer(SciPyOptimizerBase, GradOptimizer):
+    """Base class for SciPy optimizers that use a gradient.
+
+    Parameters
+    ----------
+    fun : callable
+        Objective function.
+    grad : callable, optional
+        Gradient of `fun`. Required if `fun_and_grad` is not given.
+    fun_and_grad : callable, optional
+        Function that returns the value and the gradient of `fun`.
+    bounds : sequence of tuple, optional
+        Lower and upper bound of each parameter. By default (0, 1).
+    grad_damp_factor : optional
+        Deprecated, has no effect.
+    cholesky : numpy.ndarray, optional
+        Cholesky factor of the CMA-ES covariance, used to scale the
+        parameters. By default, they are not scaled.
+    **kwargs
+        Further options, e.g., `ftol` and `maxiter`.
+    """
+
     def __init__(
         self,
         fun=None,
@@ -296,6 +361,18 @@ class SciPyGradOptimizer(SciPyOptimizerBase, GradOptimizer):
             )
 
     def __call__(self, x0):
+        """Minimize the objective function, starting from `x0`.
+
+        Parameters
+        ----------
+        x0 : numpy.ndarray
+            The normalized start parameters.
+
+        Returns
+        -------
+        OptimizationHistory
+            All function evaluations, and the final message.
+        """
         self._set_cholesky_related(x0)
         logger.info(self._start_message())
         opt_history = OptimizationHistory(algorithm=self.method)
@@ -693,16 +770,22 @@ def create_resample_and_evaluate(
 
 
 class CGOptimizer(SciPyGradOptimizer):
+    """Conjugate-gradient optimizer. Does not use bounds."""
+
     method = 'CG'
     use_bounds = False
 
 
 class TNCOptimizer(SciPyGradOptimizer):
+    """Truncated-Newton optimizer with bounds."""
+
     method = 'TNC'
     use_bounds = True
 
 
 class BFGSOptimizer(SciPyGradOptimizer):
+    """BFGS optimizer. Does not use bounds. See also LBFGSBOptimizer."""
+
     method = 'BFGS'
     use_bounds = False
     use_early_stopper = True
@@ -738,6 +821,8 @@ class GradFreeSLSQPOptimizer(SciPyNonGradOptimizer):
 
 
 class GradFreeBFGSOptimizer(SciPyNonGradOptimizer):
+    """BFGS with finite-difference gradients."""
+
     method = 'BFGS'
     use_bounds = True
     jac_strategy = '2-point'
@@ -760,10 +845,14 @@ class GradFreeLBFGSBOptimizer(SciPyNonGradOptimizer):
 
 
 class PowellOptimizer(SciPyNonGradOptimizer):
+    """Powell optimizer, which does not need gradients."""
+
     method = 'Powell'
     use_bounds = True
 
 
 class NelderMeadOptimizer(SciPyNonGradOptimizer):
+    """Nelder-Mead (simplex) optimizer, which does not need gradients."""
+
     method = 'Nelder-Mead'
     use_bounds = True

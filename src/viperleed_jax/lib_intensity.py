@@ -1,6 +1,6 @@
 """Module displacements/regex."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@PaulHai7)')
+__authors__ = ('Alexandra M. Imre (@alexmiame)', 'Paul Haidegger (@PaulHai7)')
 __created__ = '2024-02-22'
 __copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
@@ -15,6 +15,22 @@ from viperleed_jax.constants import BOHR
 
 @jax.jit
 def sum_intensity(prefactors, reference_amplitudes, delta_amplitudes):
+    """Return the beam intensities from reference and delta amplitudes.
+
+    Parameters
+    ----------
+    prefactors : array, shape (n_energies, n_beams)
+        Prefactors from `intensity_prefactors`.
+    reference_amplitudes : array, shape (n_energies, n_beams)
+        Complex amplitudes from the reference calculation.
+    delta_amplitudes : array, shape (n_energies, n_beams)
+        Complex amplitude changes due to the perturbation.
+
+    Returns
+    -------
+    array, shape (n_energies, n_beams)
+        The intensities.
+    """
     return prefactors * abs(reference_amplitudes + delta_amplitudes) ** 2
 
 
@@ -83,6 +99,31 @@ def compute_wave_vectors(ref_data, theta, phi, trar, beam_indices):
 
 @partial(jax.jit, static_argnames=['n_beams'])
 def intensity_prefactors(onset_height_change, n_beams, theta, wave_vectors):
+    """Return the factors that convert squared amplitudes to intensities.
+
+    The factors contain two contributions: the ratio of the
+    surface-normal wave-vector components of the outgoing and incident
+    beams in vacuum, and the change in attenuation of the beams due to a
+    shift of the onset height of the inner potential.
+
+    Parameters
+    ----------
+    onset_height_change : array, shape (1,)
+        Change of the onset height of the inner potential in Angstrom,
+        with respect to the reference calculation.
+    n_beams : int
+        Number of beams. Compiled as static argument.
+    theta : float
+        Polar angle of incidence in radians.
+    wave_vectors : tuple of array
+        Wave vectors as returned by `compute_wave_vectors`.
+
+    Returns
+    -------
+    array, shape (n_energies, n_beams)
+        The prefactors. Zero for evanescent beams, for which the normal
+        component of the wave vector in vacuum is imaginary.
+    """
     # from lib_intensity
     (in_k_vacuum, in_k_perp_vacuum, out_k_perp, out_k_perp_vacuum) = (
         wave_vectors

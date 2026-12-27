@@ -1,7 +1,8 @@
 """Module plotting.rfactor_progress."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2025-12-18'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 
@@ -30,6 +31,32 @@ DEFAULT_PLOT_OPTIONS = {
 def draw_rfactor_progress(
     trajectory, axis=None, options=DEFAULT_PLOT_OPTIONS, colors=DEFAULT_COLORS
 ):
+    """Plot the R factor over time for a calculation trajectory.
+
+    Parameters
+    ----------
+    trajectory : CalcTrajectory
+        The reference calculations and optimizations to plot.
+    axis : matplotlib.axes.Axes, optional
+        The axes to draw to. By default, create a new figure.
+    options : dict, optional
+        Plot options, with all keys of DEFAULT_PLOT_OPTIONS. The scales can
+        be 'linear', 'sqrt' or 'log'. With 'running_min_overall', the
+        running minimum continues over consecutive optimizations, until the
+        next reference calculation.
+    colors : dict, optional
+        Colors of the plot elements, with all keys of DEFAULT_COLORS.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The axes with the plot.
+
+    Raises
+    ------
+    ValueError
+        If `options` contains an unknown axis scale.
+    """
     if axis is not None:
         ax = axis
     else:

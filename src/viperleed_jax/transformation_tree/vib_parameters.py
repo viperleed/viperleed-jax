@@ -1,8 +1,8 @@
 """Module vib_parameters."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-09-09'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import numpy as np
@@ -82,6 +82,17 @@ class VibSymmetryConstraint(VibConstraintNode):
 
 
 class VibTree(DisplacementTree):
+    """Tree for vibrational parameters.
+
+    Calling the tree returns the vibration amplitude of each scatterer in
+    Angstrom.
+
+    Parameters
+    ----------
+    atom_basis : AtomBasis
+        The atom basis to be used for the tree.
+    """
+
     def __init__(self, atom_basis):
         self._leaf_node = VibLeafNode
         self._symmetry_node = VibSymmetryConstraint

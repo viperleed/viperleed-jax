@@ -1,8 +1,8 @@
 """Module geo_parameters."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-08-30'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import numpy as np
@@ -224,6 +224,18 @@ class GeoLinkedConstraint(GeoConstraintNode):
 
 
 class GeoTree(DisplacementTree):
+    """Tree for geometric parameters, i.e., atomic displacements.
+
+    Calling the tree returns the displacements with respect to the
+    reference calculation, shape (n_scatterers, 3). They are in Angstrom and
+    LEED coordinates (z, x, y), with positive z into the bulk.
+
+    Parameters
+    ----------
+    atom_basis : AtomBasis
+        The atom basis to be used for the tree.
+    """
+
     def __init__(self, atom_basis):
         self._leaf_node = GeoLeafNode
         self._symmetry_node = GeoSymmetryConstraint

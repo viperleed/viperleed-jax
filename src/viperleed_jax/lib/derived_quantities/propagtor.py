@@ -1,7 +1,8 @@
 """Module derived_quantities."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2025-06-24'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 
 
 from dataclasses import dataclass
@@ -44,6 +45,28 @@ _SAME_DISPLACEMENT = 1e-5
 )
 @dataclass
 class PropagatorContext:
+    """Data that `calculate_propagators` needs besides the displacements.
+
+    Attributes
+    ----------
+    kappa : array
+        Complex wave number at each energy, in atomic units.
+    static_propagators : array
+        Pre-calculated propagators, first axis over the static reference
+        displacements. Empty if there are none.
+    propagator_transpose_int : array of int
+        For each scatterer, 1 if the propagator must be transposed (the
+        symmetry operation contains a mirror), otherwise 0.
+    symmetry_operations : array
+        For each scatterer, the factors that apply its symmetry operation
+        when multiplied element-wise to the propagator.
+    propagator_id : array of int
+        For each scatterer, the index of its propagator among the dynamic
+        or the static ones.
+    is_dynamic_propagator : array of bool
+        For each scatterer, whether its propagator is dynamic.
+    """
+
     kappa: jnp.ndarray  # shape (n_energies,)
     static_propagators: jnp.ndarray  # shape (atom_basis, n_energies, lm, m)
     propagator_transpose_int: jnp.ndarray  # shape (atom_basis,)
@@ -137,6 +160,32 @@ def _maps_propagator(operation):
 
 
 class Propagators(LinearPropagatedQuantity):
+    """Propagators for the displacements of all scatterers.
+
+    Propagators of scatterers with fixed displacements (static) are
+    calculated once, during initialization. The others (dynamic) are
+    calculated in each call. Scatterers whose displacements are related by
+    symmetry can share a propagator, which is then transformed.
+
+    Parameters
+    ----------
+    parameter_space : ParameterSpace
+        The parameter space, with all trees finalized.
+    kappa : array, shape (n_energies,)
+        Complex wave number at each energy, in atomic units.
+    energies : array, shape (n_energies,)
+        The energies of the reference calculation in Hartree.
+    batch_energies : int
+        Number of energies to process at once.
+    batch_atoms : int
+        Number of displacements to process at once.
+    max_l_max : int
+        Highest angular momentum quantum number.
+    use_symmetry : bool
+        Whether to share propagators between scatterers. If False, calls
+        calculate the propagator of every scatterer.
+    """
+
     def __init__(
         self,
         parameter_space,
@@ -213,20 +262,24 @@ class Propagators(LinearPropagatedQuantity):
 
     @property
     def is_dynamic_propagator(self):
+        """Mask of scatterers whose propagator is dynamic."""
         return np.array(
             [val == 'dynamic' for (val, id) in self.static_dynamic_map]
         )
 
     @property
     def propagator_id(self):
+        """Index of each scatterer's propagator among dynamic or static ones."""
         return np.array([id for (val, id) in self.static_dynamic_map])
 
     @property
     def static_propagator_inputs(self):
+        """Displacements for which static propagators are calculated."""
         return self.static_reference_nodes_values
 
     @property
     def propagator_plane_symmetry_operations(self):
+        """Alias of `leaf_plane_symmetry_operations`."""
         return self.leaf_plane_symmetry_operations
 
     @property

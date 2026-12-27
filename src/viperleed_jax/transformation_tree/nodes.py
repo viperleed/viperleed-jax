@@ -1,8 +1,8 @@
 """Module linear_tree_nodes."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-11-21'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 # TODO: rename base to atoms
@@ -240,6 +240,21 @@ class LinearConstraintNode(LinearTreeNode):
         return composed_transformer
 
     def down_collapse_transformers(self, stop_condition):
+        """Collapse the transformers below this node.
+
+        Parameters
+        ----------
+        stop_condition : callable or None
+            Function that takes a node, and returns whether to stop there. If
+            None, stop at the leaves.
+
+        Returns
+        -------
+        list of AffineTransformer
+            One transformer per child. It maps the parameters of this node to
+            the stacked parameters of the nodes below that child at which the
+            collapse stopped.
+        """
         if stop_condition is None:
 
             def stop_condition(node):
