@@ -57,7 +57,7 @@ the coefficients of the package, write to
 src/viperleed_jax/gaunt_coefficients.npz.
 """
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
+__authors__ = ('Alexandra M. Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
 __created__ = '2026-12-27'
 __copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
