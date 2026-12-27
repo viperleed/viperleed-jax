@@ -20,9 +20,10 @@ from viperleed_jax.dense_quantum_numbers import (
 )
 
 # load precalculated coefficients
-_REDUCED_GAUNT_COEFFICIENTS = jnp.load(
-    Path(__file__).parent / 'gaunt_coefficients.npy', allow_pickle=False
-)
+with np.load(
+    Path(__file__).parent / 'gaunt_coefficients.npz', allow_pickle=False
+) as _file:
+    _REDUCED_GAUNT_COEFFICIENTS = jnp.asarray(_file['gaunt_coefficients'])
 
 # (l, m) for the rows and (l', m') for the columns
 _DENSE_L_2D, _DENSE_LP_2D = np.meshgrid(

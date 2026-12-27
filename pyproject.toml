@@ -53,7 +53,7 @@ include = ["viperleed_jax*"]
 namespaces = true
 
 [tool.setuptools.package-data]
-viperleed_jax = ["*.npy"]
+viperleed_jax = ["*.npz"]
 
 
 [tool.pylint]
