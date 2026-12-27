@@ -30,7 +30,7 @@ def stored_propagator_reference_values():
 
 
 @pytest.fixture(scope='session')
-def stored_propagator_energy_jacobians():
+def stored_propagator_kappa_jacobians():
     file = (
         Path(__file__).parent.parent.parent
         / 'test_data'
@@ -62,8 +62,8 @@ def stored_propagator_disp_jacobians():
 
 
 JIT_CALC_PROPAGATOR = jax.jit(calc_propagator, static_argnums=(0,))
-JIT_JAC_ENERGY_JIT_CALC_PROPAGATOR = jax.jit(
-    jax.jacrev(calc_propagator, argnums=2, holomorphic=True),
+JIT_JAC_KAPPA_CALC_PROPAGATOR = jax.jit(
+    jax.jacfwd(calc_propagator, argnums=3, holomorphic=True),
     static_argnums=(0,),
 )
 
@@ -154,23 +154,23 @@ class TestPropagator:
         )
 
     @pytest.mark.parametrize('disp_vector', list(enumerate(TEST_DISP_VECTORS)))
-    def test_energy_jacobian(
-        self, disp_vector, stored_propagator_energy_jacobians
+    def test_kappa_jacobian(
+        self, disp_vector, stored_propagator_kappa_jacobians
     ):
-        """Check if the jit compiled function gives the same result."""
+        """Check the derivative with respect to the wave number kappa."""
         n_vector, disp_vector = disp_vector
         (
             stored_propagators,
             l_max,
             energy,
             v_imag,
-        ) = stored_propagator_energy_jacobians
+        ) = stored_propagator_kappa_jacobians
         reference_value = stored_propagators[n_vector]
         # spherical harmonics components
         sp_harm_components = spherical_harmonics_components(l_max, disp_vector)
 
         # calculate the propagator
-        propagator_jac = JIT_JAC_ENERGY_JIT_CALC_PROPAGATOR(
+        propagator_jac = JIT_JAC_KAPPA_CALC_PROPAGATOR(
             l_max, disp_vector, sp_harm_components, kappa(energy, v_imag)
         )
         assert propagator_jac == pytest.approx(
