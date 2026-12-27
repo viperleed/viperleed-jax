@@ -17,7 +17,7 @@ import numpy as np
 
 from viperleed.calc import LOGGER as logger
 
-from viperleed_jax.dense_quantum_numbers import DENSE_QUANTUM_NUMBERS
+from viperleed_jax.dense_quantum_numbers import DENSE_M
 from viperleed_jax.gaunt_coefficients import CSUM_COEFFS
 from viperleed_jax.lib.math import (
     EPS,
@@ -25,6 +25,12 @@ from viperleed_jax.lib.math import (
     safe_norm,
     spherical_harmonics_components,
 )
+
+
+def _dense_mpp(l_max):
+    """Return m' - m for each pair of (l, m) in rows and (l', m') in columns."""
+    # AI: I don't fully understand this, technically it should be MPP = -M - MP
+    return DENSE_M[l_max][None, :] - DENSE_M[l_max][:, None]
 
 
 def calc_propagator(LMAX, c, c_sph_harm_components, kappa):
@@ -55,11 +61,7 @@ def calc_propagator(LMAX, c, c_sph_harm_components, kappa):
     BJ = bessel(kappa * c_norm, 2 * LMAX)
     YLM = c_sph_harm_components
 
-    dense_m_2d = DENSE_QUANTUM_NUMBERS[LMAX][:, :, 2]
-    dense_mp_2d = DENSE_QUANTUM_NUMBERS[LMAX][:, :, 3]
-
-    # AI: I don't fully understand this, technically it should be MPP = -M - MP
-    dense_mpp = dense_mp_2d - dense_m_2d
+    dense_mpp = _dense_mpp(LMAX)
 
     # pre-computed coeffs, capped to LMAX
     capped_coeffs = CSUM_COEFFS[
@@ -122,10 +124,7 @@ def symmetry_operations(l_max, plane_symmetry_operation):
         Whether the symmetry operation is a mirror operation. If True, the
         propagator should be transposed.
     """
-    dense_m_2d = DENSE_QUANTUM_NUMBERS[l_max][:, :, 2]
-    dense_mp_2d = DENSE_QUANTUM_NUMBERS[l_max][:, :, 3]
-    # AI: I don't fully understand this, technically it should be MPP = -M - MP
-    dense_mpp = dense_mp_2d - dense_m_2d
+    dense_mpp = _dense_mpp(l_max)
 
     plane_symmetry_det = np.linalg.det(plane_symmetry_operation)
     if abs(abs(plane_symmetry_det) - 1) > DETERMINANT_ATOL:
@@ -238,11 +237,7 @@ def calculate_propagators(
     )
 
     # compute the factors multiplied onto the components
-    dense_m_2d = DENSE_QUANTUM_NUMBERS[l_max][:, :, 2]
-    dense_mp_2d = DENSE_QUANTUM_NUMBERS[l_max][:, :, 3]
-
-    # AI: I don't fully understand this, technically it should be MPP = -M - MP
-    dense_mpp = dense_mp_2d - dense_m_2d
+    dense_mpp = _dense_mpp(l_max)
 
     # pre-computed coeffs, capped to LMAX
     capped_coeffs = CSUM_COEFFS[
