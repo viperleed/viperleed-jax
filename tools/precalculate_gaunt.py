@@ -42,9 +42,13 @@ for LMAX=18.
 
 Usage
 -----
-This needs numpy and sympy, but not viperleed_jax:
+This needs numpy and sympy (part of the 'dev' extra), but not viperleed_jax:
 
     python tools/precalculate_gaunt.py [-o OUTPUT]
+
+With uv, there is no need to install anything first:
+
+    uv run tools/precalculate_gaunt.py [-o OUTPUT]
 
 The script is not part of the package on purpose: importing viperleed_jax
 loads gaunt_coefficients.npy, i.e., the file that is created here. To update
@@ -116,7 +120,7 @@ def calculate_compressed_gaunt(lmax):
 
     # Now we calculate all required Gaunt coefficients, skipping those we
     # don't need.
-    # Note this calculation will take ~5 minutes for LMAX=18.
+    # Note this calculation will take ~2-3 minutes for LMAX=18.
     compressed_gaunt = np.full(
         shape=(max(index_dict) + 1, 2 * max_m + 1),
         dtype=np.float64,
