@@ -4,7 +4,7 @@ import jax
 import numpy as np
 import pytest
 from jax import numpy as jnp
-from scipy.special import sph_harm, spherical_jn
+from scipy.special import sph_harm_y, spherical_jn
 
 from viperleed_jax.dense_quantum_numbers import DENSE_L, DENSE_M
 from viperleed_jax.lib.math import (
@@ -212,12 +212,12 @@ class TestHARMONY:
     def test_HARMONY_normal_case(self, C):
         # Define input vector C for normal case
         LMAX = 1
-        # Compute expected output using sph_harm directly
-        expected_output = sph_harm(
-            DENSE_M[2 * LMAX],
+        # Compute expected output using sph_harm_y directly
+        expected_output = sph_harm_y(
             DENSE_L[2 * LMAX],
-            jnp.array([jnp.arctan2(C[2] + EPS, C[1] + EPS)]),
+            DENSE_M[2 * LMAX],
             jnp.array([jnp.arccos((C[0] + EPS) / safe_norm(C))]),
+            jnp.array([jnp.arctan2(C[2] + EPS, C[1] + EPS)]),
         )
         # Compare with the output of HARMONY function
         assert spherical_harmonics_components(LMAX, C) == pytest.approx(
@@ -228,9 +228,9 @@ class TestHARMONY:
         # Define input vector C where division by zero might occur
         C = jnp.array([1.0, 0.0, 0.0])
         LMAX = 2
-        # Compute expected output manually as sph_harm will raise errors
-        expected_output = sph_harm(
-            DENSE_M[2 * LMAX], DENSE_L[2 * LMAX], jnp.pi * 0.25, 0
+        # Compute expected output manually as sph_harm_y will raise errors
+        expected_output = sph_harm_y(
+            DENSE_L[2 * LMAX], DENSE_M[2 * LMAX], 0, jnp.pi * 0.25
         )
         # Compare with the output of HARMONY function
         assert spherical_harmonics_components(LMAX, C) == pytest.approx(

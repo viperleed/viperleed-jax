@@ -27,7 +27,7 @@ dependencies = [
     'fortranformat',
     'joblib',
     'matplotlib',
-    'scipy',
+    'scipy>=1.15',
     ]
 
 keywords = [

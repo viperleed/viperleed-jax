@@ -10,19 +10,8 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax.scipy.special import sph_harm_y
 from spbessax import functions
-
-# in June 2025 jax.scipy.special.sph_harm was deprecated in favor of
-# jax.scipy.special.sph_harm_y which has swapped theta & phi and m & n
-try:
-    from jax.scipy.special import sph_harm_y
-except ImportError:
-    from jax.scipy.special import sph_harm
-
-    def sph_harm_y(n, m, phi, theta, n_max):
-        """Wrap sph_harm_y to maintain compatibility."""
-        return sph_harm(m, n, theta, phi, n_max)
-
 
 from viperleed_jax.dense_quantum_numbers import DENSE_L, DENSE_M, MAXIMUM_LMAX
 
