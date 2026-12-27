@@ -188,8 +188,16 @@ def test_normalize_collapse():
     # Bm rank is 2 => T.in_dim=2, T.out_dim=2
     assert T.in_dim == 2
     assert T.out_dim == 2
-    # weights should be orthonormal: W.T @ W == I
-    assert np.allclose(T.weights.T @ T.weights, np.eye(2), atol=1e-8)
+    # The columns are orthogonal. Their lengths are the widths of the ranges
+    # along them: x + y is in [-2, 2], z in [-1, 1].
+    assert T.weights.T @ T.weights == pytest.approx(np.diag([4**2, 2**2]))
+    # The unit square maps onto the full ranges
+    corners = {
+        tuple(np.round(T(np.array(u)), 10))
+        for u in [(0, 0), (0, 1), (1, 0), (1, 1)]
+    }
+    assert corners == {(-2, -1), (-2, 1), (2, -1), (2, 1)}
+
 
 # --- Tests for is_orthogonal_to ---
 
