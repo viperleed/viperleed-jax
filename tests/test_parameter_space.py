@@ -90,7 +90,8 @@ class TestFe2O3:
         self, fe2o3_space, fe2o3_valid_displacements_file, subtests
     ):
         disp_file, expected_param_split = fe2o3_valid_displacements_file
-        fe2o3_space.apply_displacements(search_block=disp_file.first_block())
+        search_block = disp_file.next(0.9)
+        fe2o3_space.apply_search_segment(search_block)
         # check that the number of parameters is as expected
         assert fe2o3_space.n_param_split == expected_param_split
 
@@ -117,6 +118,4 @@ class TestFe2O3:
             ValueError,
             match='Displacements have already been applied.',
         ):
-            fe2o3_space.apply_displacements(
-                search_block=disp_file.first_block()
-            )
+            fe2o3_space.apply_search_segment(search_block)

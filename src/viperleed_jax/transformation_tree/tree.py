@@ -112,7 +112,16 @@ class ZonotopeAccumulator:
 
 
 class TransformationTree(ABC):
-    """Abstract base class for a transformation tree."""
+    """Abstract base class for a transformation tree.
+
+    Parameters
+    ----------
+    name : str
+        Name of the tree.
+    root_node_name : str
+        Name given to the root node that `finalize_tree` creates on top
+        of all parentless nodes. No node exists before that call.
+    """
 
     def __init__(self, name, root_node_name):
         self.nodes = []
@@ -220,8 +229,13 @@ class LinearTree(InvertibleTransformationTree):
         """Create a root node that aggregates all root nodes in the subtree."""
         if self.finalized:
             raise ValueError('Subtree root has already been created.')
+        # TODO: "root" means two things here: self.roots are the parentless
+        # nodes of the unfinished forest, self.root (named root_node_name)
+        # is the single node created here. Rename self.roots (e.g. to
+        # top_nodes) so that "root" only means the finalized root.
         if not self.roots:
-            raise ValueError('No root nodes found in subtree.')
+            msg = 'Cannot finalize an empty tree (no nodes to aggregate).'
+            raise ValueError(msg)
         for root in self.roots:
             all_ancestors = [root, *root.ancestors]
             if not any(

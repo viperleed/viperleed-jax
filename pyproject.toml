@@ -39,8 +39,12 @@ keywords = [
 
 [project.optional-dependencies]
 dev = [
-    'pytest',
-    'sympy',    # for tools/precalculate_gaunt.py
+    # pytest-cases 3.10 uses internals of pytest that changed in 9.1, see
+    # https://github.com/smarie/python-pytest-cases/issues/385
+    'pytest<9.1',
+    'pytest-cases>=3.10',
+    'pytest-subtests',
+    'sympy',   # for tools/precalculate_gaunt.py
     ]
 cuda12 = [
     'jax[cuda12]'

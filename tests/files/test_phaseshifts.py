@@ -1,4 +1,5 @@
 # Tests for the phaseshifts module.
+import numpy as np
 import pytest
 from viperleed.calc.files.phaseshifts import readPHASESHIFTS
 
@@ -42,10 +43,23 @@ class TestPhaseshifts:
     ):
         raw_phaseshifts, ps_site_el_map = fe2o3_unrelaxed_raw_phaseshifts
         ref_calc_params, _ = fe2o3_ref_data_fixed_lmax_12
-        phaseshifts, ps_site_el_map = Phaseshifts(
+        phaseshifts = Phaseshifts(
             raw_phaseshifts,
             ref_calc_params.energies,
             12,
             phaseshift_map=ps_site_el_map,
         )
-        assert phaseshifts is not None
+        for site_el in ps_site_el_map:
+            assert phaseshifts[site_el].shape == (208, 13)
+            assert np.isfinite(phaseshifts[site_el]).all()
+
+    def test_stored_energies(self, fe2o3_unrelaxed_raw_phaseshifts):
+        """The phaseshifts at the energies in the file are those stored."""
+        raw_phaseshifts, ps_site_el_map = fe2o3_unrelaxed_raw_phaseshifts
+        energies, stored = zip(*raw_phaseshifts[5:10])
+        phaseshifts = Phaseshifts(
+            raw_phaseshifts, energies, 12, phaseshift_map=ps_site_el_map
+        )
+        stored = np.array(stored)  # (energy, site, l)
+        for site_el, index in ps_site_el_map.items():
+            assert phaseshifts[site_el] == pytest.approx(stored[:, index, :13])
