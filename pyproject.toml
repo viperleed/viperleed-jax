@@ -40,7 +40,9 @@ keywords = [
 [project.optional-dependencies]
 dev = [
     'pytest',
-    'sympy',    # for tools/precalculate_gaunt.py
+    'pytest-cases>=3.10',
+    'pytest-subtests',
+    'sympy',   # for tools/precalculate_gaunt.py
     ]
 cuda12 = [
     'jax[cuda12]'
