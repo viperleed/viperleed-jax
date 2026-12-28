@@ -179,6 +179,12 @@ def test_normalize_identity():
 
 
 def test_normalize_collapse():
+    """Normalize a zonotope that was projected from 3D to 2D.
+
+    The cube [-1, 1]^3 is mapped with (x, y, z) -> (x + y, z), which gives the
+    rectangle [-2, 2] x [-1, 1]. normalize() must return a 2D transformer that
+    maps the unit square [0, 1]^2 onto this rectangle.
+    """
     B = np.eye(3)
     ranges = np.array([[-1, -1, -1], [1, 1, 1]])
     W = np.array([[1, 1, 0], [0, 0, 1]])  # collapse dims 0&1 into first output
