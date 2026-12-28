@@ -110,7 +110,7 @@ def test_linear_tree_collapsed_transformer(bounded_tree):
 
 def test_linear_tree_finalize_fails_without_nodes():
     tree = SimpleLinearTree(name='Test Tree', root_node_name='Root')
-    with pytest.raises(ValueError, match='No root nodes found'):
+    with pytest.raises(ValueError, match='Cannot finalize an empty tree'):
         tree.finalize_tree()
 
 
