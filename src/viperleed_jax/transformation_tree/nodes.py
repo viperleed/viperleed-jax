@@ -12,7 +12,7 @@ from abc import abstractmethod
 
 import numpy as np
 from anytree import Node
-from anytree.walker import Walker
+from anytree.walker import Walker, WalkError
 
 from viperleed_jax.transformation_tree.displacement_tree_layers import (
     DisplacementTreeLayers,
@@ -227,7 +227,7 @@ class LinearConstraintNode(LinearTreeNode):
         walker = Walker()
         try:
             (upwards, common, downwards) = walker.walk(self, node)
-        except walker.WalkError as err:
+        except WalkError as err:
             msg = f'Node {node} cannot be reached from {self}.'
             raise ValueError(msg) from err
         if upwards:
