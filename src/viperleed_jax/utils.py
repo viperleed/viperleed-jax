@@ -1,8 +1,8 @@
 """Module utils."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-02-27'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import copy
@@ -88,6 +88,23 @@ def check_jax_compilation_cache():
 
 
 def get_best_v0r_on_grid(calculator, parameters):
+    """Return the V0r parameter with the lowest R factor on a grid.
+
+    The R factor is evaluated for each V0r shift of the calculator, with
+    all other parameters fixed.
+
+    Parameters
+    ----------
+    calculator : TensorLEEDCalculator
+        The calculator, with a parameter space.
+    parameters : numpy.ndarray
+        The free parameters. The first one (V0r) is ignored.
+
+    Returns
+    -------
+    array, shape (1,)
+        The normalized V0r parameter.
+    """
     meta_tree = calculator.parameter_space.meta_tree
     v0r_trafo = meta_tree.root.transformer_to_descendent(meta_tree.v0r_node)
     inverse_v0r_trafo = v0r_trafo.pseudo_inverse()
@@ -258,6 +275,7 @@ def format_benchmark_results(results):
 
 
 def estimate_function_cost(f, *args):
+    """Log the estimated FLOPS of `f(*args)` and of its Jacobian."""
     fun_cost = jax.jit(f).lower(*args).compile().cost_analysis()
     fun_cost = int(fun_cost[0]['flops'])
     jac_cost = jax.jit(jax.jacfwd(f)).lower(*args).compile().cost_analysis()
@@ -291,5 +309,18 @@ def load_experimental_data(rpars, slab, beam_path):
 def apply_experimental_data_to_calculator(
     calculator, exp_energies, exp_intensities, beam_corr
 ):
+    """Set experimental data from `load_experimental_data` in a calculator.
+
+    Parameters
+    ----------
+    calculator : TensorLEEDCalculator
+        The calculator to modify.
+    exp_energies : array
+        The energies in eV.
+    exp_intensities : array
+        The experimental intensities.
+    beam_corr : tuple of int
+        The correspondence between calculated and experimental beams.
+    """
     calculator.beam_correspondence = beam_corr
     calculator.set_experiment_intensity(exp_intensities, exp_energies)

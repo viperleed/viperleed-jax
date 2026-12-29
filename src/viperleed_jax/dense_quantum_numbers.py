@@ -1,11 +1,9 @@
 """Module for dense quantum number indexing."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-02-17'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
-
-from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -15,41 +13,21 @@ from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 
 MAXIMUM_LMAX = 18
 
-# load precalculated dense quantum numbers
-_FULL_DENSE_QUANTUM_NUMBERS = np.load(
-    Path(__file__).parent / 'dense_quantum_numbers.npy', allow_pickle=False
+# Quantum numbers in the order (0, 0), (1, -1), (1, 0), (1, 1), (2, -2), ...
+# There are 2*l + 1 values of m for each l, and (l, m) has the index
+# l*(l + 1) + m. This does not depend on the maximum l: a smaller one uses the
+# first (l_max + 1)**2 items.
+_ALL_L = np.arange(2 * MAXIMUM_LMAX + 1)
+_FULL_DENSE_L = np.repeat(_ALL_L, 2 * _ALL_L + 1)
+_FULL_DENSE_M = np.arange(_FULL_DENSE_L.size) - _FULL_DENSE_L * (
+    _FULL_DENSE_L + 1
 )
 
-
-# TODO: come up with a faster version of this
-def _asymmetric_dense_quantum_numbers(lmax_1, lmax_2):
-    valid_quantum_numbers = np.empty(
-        ((lmax_1 + 1) * (lmax_1 + 1), (lmax_2 + 1) * (lmax_2 + 1), 4), dtype=int
-    )
-    for L in range(lmax_1 + 1):
-        for LP in range(lmax_2 + 1):
-            for M in range(-L, L + 1):
-                for MP in range(-LP, LP + 1):
-                    valid_quantum_numbers[(L + 1) * (L + 1) - L + M - 1][
-                        (LP + 1) * (LP + 1) - LP + MP - 1
-                    ] = [L, LP, M, MP]
-    # map the array
-    return jnp.array(valid_quantum_numbers)
-
-
-def _dense_quantum_numbers(lmax):
-    return _asymmetric_dense_quantum_numbers(lmax, lmax)
-
-
-DENSE_QUANTUM_NUMBERS = {
-    l: _FULL_DENSE_QUANTUM_NUMBERS[: (l + 1) ** 2, : (l + 1) ** 2, :]
-    for l in range(2 * MAXIMUM_LMAX + 1)
-}
 DENSE_L = {
-    l: DENSE_QUANTUM_NUMBERS[l][:, 0, 0] for l in range(2 * MAXIMUM_LMAX + 1)
+    l: _FULL_DENSE_L[: (l + 1) ** 2] for l in range(2 * MAXIMUM_LMAX + 1)
 }
 DENSE_M = {
-    l: DENSE_QUANTUM_NUMBERS[l][:, 0, 2] for l in range(2 * MAXIMUM_LMAX + 1)
+    l: _FULL_DENSE_M[: (l + 1) ** 2] for l in range(2 * MAXIMUM_LMAX + 1)
 }
 MINUS_ONE_POW_M = {
     l: jnp.power(-1, DENSE_M[l]) for l in range(2 * MAXIMUM_LMAX + 1)

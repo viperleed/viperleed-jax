@@ -1,8 +1,8 @@
 """Module vib_parameters."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-09-09'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import numpy as np
@@ -30,7 +30,7 @@ class VibLeafNode(AtomicLinearNode):
         dof = 1
         super().__init__(dof=dof, atom=atom)
         self._name = f'vib (At_{self.num},{self.site},{self.element})'
-        self.ref_vib_amp = atom.atom.site.vibamp[self.element]
+        self.ref_vib_amp = self.starting_value = atom.starting_vib_amp
 
 
 class VibConstraintNode(LinearConstraintNode):
@@ -82,6 +82,17 @@ class VibSymmetryConstraint(VibConstraintNode):
 
 
 class VibTree(DisplacementTree):
+    """Tree for vibrational parameters.
+
+    Calling the tree returns the vibration amplitude of each scatterer in
+    Angstrom.
+
+    Parameters
+    ----------
+    atom_basis : AtomBasis
+        The atom basis to be used for the tree.
+    """
+
     def __init__(self, atom_basis):
         self._leaf_node = VibLeafNode
         self._symmetry_node = VibSymmetryConstraint
@@ -123,9 +134,31 @@ class VibTree(DisplacementTree):
             offset=None,
         )
 
+    def finalize_tree(self):
+        """Finish setting up the tree, and check the vib. amplitudes.
+
+        In addition to the check of each range, this covers atoms with an
+        offset but no range, and those that are linked to a range.
+        """
+        super().finalize_tree()
+        transformer = self._raw_leaf_transformers
+        lowest = (
+            np.minimum(transformer.weights, 0).sum(axis=1)
+            + transformer.biases
+            + self._ref_vib_amplitudes
+        )
+        if any(lowest < -EPS):
+            leaf = self.leaves[np.argmin(lowest)]
+            msg = (
+                f'The offsets and ranges for {leaf.name} would lead to a '
+                f'below zero amplitude ({lowest.min():.4f}). Please adjust '
+                'the range or the offset.'
+            )
+            logger.error(msg)
+            raise ValueError(msg)
+
     def _post_process_values(self, raw_values):
-        # add reference calculation vibrational amplitudes to raw values
-        # (vib deltas)
+        # add vibrational amplitudes at the start to raw values (vib deltas)
         return raw_values + self._ref_vib_amplitudes
 
     def is_centered(self):

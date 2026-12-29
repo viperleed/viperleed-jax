@@ -40,6 +40,22 @@ Changed
    yet. They now cause a clear error. Some of them were ignored before.
 -  Constraints that have no effect because the atoms are already linked cause a
    warning instead of an error.
+-  The result of CMA-ES is the best structure of all generations. Before, it was
+   the best one of the last ``convergence_gens`` generations only. The next
+   step starts from it. See :ref:`vlj_algo`.
+-  Each step of a search with two algorithms starts from the best structure so
+   far, including the starting structure, for which the *R* factor is now
+   calculated. If no step finds a better structure, the starting structure is
+   kept, and a warning names the ``*_intermediate`` files that contain the
+   results of each algorithm. See :ref:`vlj_algo`.
+-  The warnings about parameters close to the limits of their range and about
+   values outside of them name the parameters and the limit (#27).
+-  The warning about parameters close to the limits after CMA-ES is written by
+   the iterator of the optimization. Code that uses ``CMAESOptimizer`` directly
+   no longer gets it.
+-  The ``use_symmetry`` setting of :ref:`vlj_config` is no longer marked as
+   experimental: tests show that the amplitudes, the *R* factor and its gradient
+   agree with and without it, also for 3-fold symmetry (#43).
 -  The progress of CMA-ES is written to the log file.
 -  The plots that show how the parameters depend on each other
    (``parameter_space_*.pdf``) are more compact.
@@ -52,6 +68,9 @@ Changed
 Added
 -----
 
+-  The L-BFGS-B algorithm can be selected with ``VLJ_ALGO = LBFGSB``, with the
+   ``grad`` setting. Unlike BFGS, it respects the limits of the parameter
+   ranges. It is recommended instead of BFGS (#40). See :ref:`vlj_algo`.
 -  Directions in the DISPLACEMENTS file can be given relative to the unit-cell
    vectors, e.g., ``a``, ``b``, or ``ab[1 2]``, for ranges and offsets of atom
    positions. ``[1 2]`` is equivalent to ``ab[1 2]``.
@@ -64,12 +83,14 @@ They are also in the code on GitHub before 17 December 2026, in addition to the
 versions given for each of them.
 
 .. note::
-   If the structure was changed after the reference calculation, e.g., by a
-   previous search, run a new reference calculation before the next search. A
-   search that starts from the old tensor files gives wrong results without an
-   error message: for changed positions with any setting, for changed
-   occupations or vibration amplitudes with ``recalc_ref_t_matrices True``. This
-   is not fixed yet.
+   If a new run starts from the tensor files of an earlier run, e.g., with
+   ``RUN = 3``, and the structure was changed in between, e.g., by the search of
+   that run, run a new reference calculation first. Otherwise the search starts
+   from the structure of the reference calculation and gives wrong results
+   without an error message: for changed positions with any setting, and for
+   changed vibration amplitudes or occupations with ``recalc_ref_t_matrices
+   True``. This is not fixed yet. Several search blocks in one run are not
+   affected.
 
 -  Positive *z* values in the DISPLACEMENTS file move atoms away from the bulk.
    Before, they moved atoms into the bulk, e.g., ``z = 0 0.2`` was searched from
@@ -90,6 +111,16 @@ versions given for each of them.
    0.10.0 are affected if the outermost atoms move along *z*. The error of the
    intensities was about 1 % for a movement of 0.02 Å, and 3 % for 0.06 Å, in a
    test on Ag(100). The effect on the *R* factor was small.
+-  With ``use_symmetry True`` (the default in :ref:`vlj_config`), the
+   amplitudes of atoms that are related to another atom by a rotation other than
+   180° or by a mirror that is not along *x* or *y*, and of displaced atoms on
+   mirror lines, are right (#43). Before, they were wrong without an error
+   message, e.g., on slabs with p3 or p3m1 symmetry. All versions up to 0.10.0
+   are affected. ``use_symmetry False`` is not affected.
+-  With ``use_symmetry True``, atoms that a ``CONSTRAIN`` line of
+   DISPLACEMENTS links by a matrix that involves *z*, shears or scales the
+   displacements get the right amplitudes. Before, they were wrong without an
+   error message.
 -  The ``recalc_ref_t_matrices True`` setting of :ref:`vlj_config` works for
    sites with more than one element or with vacancies. Before, the results were
    meaningless. Versions 0.8.0 to 0.10.0 are affected, and 0.7.0 and 0.7.1 with
@@ -101,16 +132,42 @@ versions given for each of them.
    that it needs were not installed.
 -  The search works with JAX 0.12. Before, it stopped with an error.
 -  More than one search in the same run works, e.g., with several search blocks
-   in the DISPLACEMENTS file. Before, the second search stopped with an error.
-   The result is still wrong if there is no reference calculation between the
-   search blocks.
+   in the DISPLACEMENTS file, and each block starts from the result of the
+   previous one if there is no reference calculation in between. Before, the
+   second search stopped with an error in all versions from 0.8.0 to 0.10.0. In
+   the code on GitHub from 11 March 2026 on, it did not stop: a block was
+   calculated from the reference structure, but its result was added to that of
+   the previous block, so the *R* factor and the written structure did not belong
+   together. There was no error message. No released version is affected by this.
+-  Search blocks with only ``VIB_DELTA`` or ``OCC_DELTA``, or with a range for
+   all vibration amplitudes, no longer stop with an error. The first of these
+   failed from version 0.7.0 on.
+-  Offsets of vibration amplitudes for atoms without a range are used in the
+   calculation. Before, they were only written to the VIBROCC file, without an
+   error message, in all versions up to 0.10.0.
+-  Search offsets in the VIBROCC input file are used as the start of the
+   search. Before, they were ignored, without an error message, in all versions
+   up to 0.10.0. The result of a search with a single block can therefore change
+   if VIBROCC contains search offsets.
+-  Differences between the elements or atoms at one site are written to the
+   VIBROCC file as search offsets. Before, they were lost, without an error
+   message, in all versions up to 0.10.0.
+-  The direction of in-plane displacements is calculated more accurately. Before,
+   it could be wrong by a small angle if one in-plane component was tiny but not
+   zero, e.g., rounding errors of about 1e-16 Å left by a previous search block.
+   The *R* factor at the start of the next block then differed by about 1e-5.
+   There was no error message. All versions up to 0.10.0 are affected, but
+   normally by less than that, as in-plane displacements change by about 1e-8
+   relative.
 -  With two algorithms, the second one now starts from the best result of the
    first. Before, SLSQP could start from a different structure if CMA-ES was
    first and the ``precondition`` setting of :ref:`vlj_config` was on.
 -  BFGS with gradients can be used in a search. Before, it stopped with an
    error.
--  Parameter values outside of their range are no longer used for the final
-   structure. They are set to the limit of the range.
+-  Parameter values outside of their range (possible with BFGS) are no longer
+   used for the final structure. They are set to the limit of the range, and the
+   *R* factor is calculated again for the structure at the limits. Before, the
+   reported *R* factor belonged to the values outside of the range.
 -  Beam intensities were wrong if the electron beam was not at normal incidence.
 -  The ranges for atom positions in the DISPLACEMENTS file could be wrong, also
    for atoms that are not linked to others. Three kinds of ranges were affected:

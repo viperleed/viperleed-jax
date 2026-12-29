@@ -1,7 +1,9 @@
 """Tests for the abstract linear tree node."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-11-23'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
+__license__ = 'GPLv3+'
 
 import numpy as np
 import pytest
@@ -111,12 +113,6 @@ def test_parent_child_relationship_in_tree_nodes():
     assert child in grandparent.descendants
     assert grandparent in child.ancestors
 
-    def test_transformer_to_unrelated_node(dummy_leaf_node):
-        """Test that transformer_to_descendent raises for unrelated nodes."""
-        unrelated_node = LinearLeafNode(dof=3, name='unrelated')
-        with pytest.raises(ValueError):
-            dummy_leaf_node.transformer_to_descendent(unrelated_node)
-
 
 class TestConstraintNode:
     @pytest.fixture
@@ -139,6 +135,19 @@ class TestConstraintNode:
 
         # test transformer to descendent
         assert parent.transformer_to_descendent(child) == direct_map
+
+    def test_transformer_to_unrelated_node(self, dummy_leaf_node, direct_map):
+        """Test that transformer_to_descendent raises for unrelated nodes."""
+        parent = LinearConstraintNode(
+            dof=3,
+            layer=DisplacementTreeLayers.Symmetry,
+            name='sym_parent',
+            transformers=[direct_map],
+            children=[dummy_leaf_node],
+        )
+        unrelated_node = LinearLeafNode(dof=3, name='unrelated')
+        with pytest.raises(ValueError, match='cannot be reached'):
+            parent.transformer_to_descendent(unrelated_node)
 
     def test_error_layer_mismatch(self, direct_map):
         """Test that a node cannot be added to a parent with a lower layer."""

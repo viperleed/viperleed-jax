@@ -12,14 +12,14 @@ from tests.calc import poscar_slabs
 from tests.calc.tags import CaseTag as Tag
 from viperleed_jax.atom_basis import AtomBasis, TargetSelectionError
 
-test_poscars = parametrize_with_cases(
+with_poscars = parametrize_with_cases(
     'test_slab',
     cases=poscar_slabs,
     filter=(filters.has_tag(Tag.NO_INFO) & (~filters.has_tag(Tag.BULK))),
 )
 
 
-@test_poscars
+@with_poscars
 def test_atom_basis_from_slab(test_slab):
     slab, *_ = test_slab
     if all(at.is_bulk for at in slab.atlist):
@@ -105,7 +105,7 @@ class TestSelectionMask:
         [
             # simple label matching
             ([TargetToken('A 10')]),
-            ([TargetToken('A 1-3')]),
+            ([TargetToken('A_extra 1-3')]),
             ([TargetToken('Z')]),
             ([TargetToken('B 2')]),
             ([TargetToken('A_sub')]),

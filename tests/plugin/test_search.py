@@ -155,6 +155,12 @@ class TestOptimizerChainBestResult:
              ('SLSQP', _result(0.11, [0.3, 0.4]))),
             (0.11, 0.3, 0.4),
             ),
+        'no step improved': (  # OptimizerIterator adds the start
+            (('CMAES', _result(0.17, [0.1, 0.2])),
+             ('SLSQP', _result(0.13, [0.3, 0.4])),
+             ('start', _result(0.11, [0.5, 0.6]))),
+            (0.11, 0.5, 0.6),
+            ),
         'last nan': (
             (('CMAES', _result(0.11, [0.1, 0.2])),
              ('SLSQP', _result(np.nan, [0.3, 0.4]))),
@@ -204,12 +210,10 @@ class TestSearchBlocks:
             )
         assert len(final_x) == 1
 
-    def test_offsets_every_block(self, run_search):
-        """Check that OFFSETS are applied also after the first block."""
-        offsets = object()
-        run_search(self._chain, offsets=offsets, n_blocks=2, search_index=1)
-        apply_offsets = run_search.parameter_space.apply_offsets
-        apply_offsets.assert_called_once_with(offsets)
+    def test_offsets_left_to_core(self, run_search):
+        """Check that the search does not apply OFFSETS itself."""
+        run_search(self._chain, offsets=object())
+        run_search.parameter_space.apply_offsets.assert_not_called()
 
 
 class TestFindTensors:

@@ -40,11 +40,11 @@ default). With the `viperleed-jax` search backend:
   `RUN = 5`.
 - As for the TensErLEED search, `viperleed` runs the search once for each
   block of the `DISPLACEMENTS` file, and repeats loops of blocks. Each block
-  starts from the reference structure (displaced by `OFFSETS`, if any): the
-  results of earlier blocks are not taken into account yet. The
-  `DISPLACEMENTS` file is read with the new `DISPLACEMENTS` parser of
-  `viperleed` (`viperleed.calc.files.new_displacements`), which supports,
-  e.g., `OFFSETS`.
+  starts from the result of the previous one. If a search finds nothing better
+  than its start, the start is kept, with a warning. The `DISPLACEMENTS` file
+  is read with the new `DISPLACEMENTS` parser of `viperleed`
+  (`viperleed.calc.files.new_displacements`). `OFFSETS` are left to
+  `viperleed`, which applies them once per run, for all search backends.
 - Calculations with multiple structural domains are not supported.
 - `MAX_TL_DISPLACEMENT` is checked by `viperleed` after each search block, as
   for the TensErLEED search (e.g., a new reference calculation runs, then the
@@ -62,8 +62,9 @@ only if the `viperleed-jax` search backend is selected (otherwise they are
 ignored with a warning). Each of them may be given on several lines.
 
 - `VLJ_ALGO` (alias `VLJ_ALGORITHM`): the optimization algorithm(s), one or
-  two of `CMAES`, `SLSQP`, and `BFGS`. With two, the second one starts from
-  the best result of the first. Default: `VLJ_ALGO = CMAES, SLSQP`. With an
+  two of `CMAES`, `SLSQP`, `LBFGSB`, and `BFGS`. With two, the second one
+  starts from the best structure found so far. Default:
+  `VLJ_ALGO = CMAES, SLSQP`. With an
   algorithm as a flag, set its options as comma-separated `option value`
   pairs:
   - `CMAES`: `pop` (population size, default 30), `max_gens` (alias `gens`,
@@ -74,6 +75,8 @@ ignored with a warning). Each of them may be given on several lines.
   - `SLSQP`, `BFGS`: `grad` (use gradients from automatic differentiation
     rather than finite differences, default `True`). `grad_damping` is
     deprecated and has no effect.
+  - `LBFGSB`: `grad`, as for `SLSQP`. Prefer it to `BFGS`, which may leave the
+    ranges of the parameters.
 
   ```
   VLJ_ALGO = CMAES, BFGS
@@ -93,8 +96,8 @@ ignored with a warning). Each of them may be given on several lines.
   - `t-leed-l_max` (alias `lmax`, default `-1`): angular-momentum cutoff of
     the tensor-LEED calculation; `-1` uses the one of the reference
     calculation.
-  - `use_symmetry` (default `True`, experimental): use symmetry to compute
-    t-matrices and propagators.
+  - `use_symmetry` (default `True`): use symmetry to compute t-matrices and
+    propagators.
   - `occ_norm` (`mirror`, default, or `project`): how occupations whose sum
     exceeds 1 are brought back.
   - `preoptimize_v0r` (default `True`): pre-optimize the inner-potential

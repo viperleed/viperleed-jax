@@ -1,8 +1,8 @@
 """Module lib_math."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
+__authors__ = ('Alexandra M. Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
 __created__ = '2024-01-02'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 from functools import partial
@@ -10,22 +10,10 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax.scipy.special import sph_harm_y
 from spbessax import functions
 
 from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
-
-# in June 2025 jax.scipy.special.sph_harm was deprecated in favor of
-# jax.scipy.special.sph_harm_y which has swapped theta & phi and m & n
-try:
-    from jax.scipy.special import sph_harm_y
-except ImportError:
-    from jax.scipy.special import sph_harm
-
-    def sph_harm_y(n, m, phi, theta, n_max):
-        """Wrap sph_harm_y to maintain compatibility."""
-        return sph_harm(m, n, theta, phi, n_max)
-
-
 from viperleed_jax.dense_quantum_numbers import DENSE_L, DENSE_M, MAXIMUM_LMAX
 
 # numerical epsilon to avoid division by zero
@@ -146,8 +134,10 @@ def cart_to_polar(c):
     # phi = 2*jnp.arctan(
     #     _divide_zero_safe(y, (x_y_norm+x)+EPS, 0.0)
     # )
-    phi = jnp.sign(y) * jnp.arccos(divide_zero_safe(x, (x_y_norm) + EPS, 0.0))
-    phi = jnp.where(y != 0.0, phi, jnp.heaviside(-x, 0) * jnp.pi)
+    # (The regularized arccos(x / (|xy| + EPS)) is wrong by up to ~sqrt(EPS/|x|)
+    # rad when y is tiny but non-zero, e.g., from rounding in a previous block.)
+    on_axis = (x == 0.0) & (y == 0.0)
+    phi = jnp.arctan2(jnp.where(on_axis, 0.0, y), jnp.where(on_axis, 1.0, x))
 
     return r, theta, phi
 
@@ -184,6 +174,7 @@ def cart_to_polar_2(c):
 
 @cart_to_polar_2.defjvp
 def cart_to_polar_jacobian(primals, tangents):
+    """Evaluate the derivative terms for the JVP of `cart_to_polar_2`."""
     (z, x, y) = primals
     (dz, dx, dy) = tangents
     r, theta, phi = cart_to_polar(primals)
@@ -202,6 +193,7 @@ def cart_to_polar_jacobian(primals, tangents):
 
 
 def spherical_to_cart(spherical_coordinates):
+    """Convert (r, theta, phi) to cartesian LEED coordinates (z, x, y)."""
     r, theta, phi = spherical_coordinates
     x = r * jnp.sin(theta) * jnp.cos(phi)
     y = r * jnp.sin(theta) * jnp.sin(phi)

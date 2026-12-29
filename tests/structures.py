@@ -62,7 +62,11 @@ PT_111_10x10_TE_INFO = ParameterSpaceInfo(
     symmetry_size=ParameterSpaceSize(1, 229, 92, 92),
 )
 
-PT25RH75_O_3x1_INFO = ParameterSpaceInfo()
+# 2 O atoms and 15 metal atoms that can be Pt or Rh: 32 scatterers
+PT25RH75_O_3x1_INFO = ParameterSpaceInfo(
+    total_size=ParameterSpaceSize(1, 96, 32, 32),
+    symmetry_size=ParameterSpaceSize(1, 32, 21, 21),
+)
 
 
 class CaseStatesAfterInit:

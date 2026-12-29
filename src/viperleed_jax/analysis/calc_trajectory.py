@@ -1,7 +1,8 @@
 """Module progress."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2025-12-18'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 
@@ -18,6 +19,26 @@ time_format = DateTimeFormat.FILE_SUFFIX
 
 
 class CalcTrajectory:
+    """Sequence of reference calculations and structure optimizations.
+
+    The segments are read from the 'history' folder of a calculation. They
+    alternate between the two types, starting with a reference calculation.
+
+    Parameters
+    ----------
+    base_path : path-like
+        Directory that contains the 'history' folder.
+    ref_calc_dirs, search_calc_dirs : list of str, optional
+        History entries with the reference calculations and searches, each
+        given as 't{tensor_id}.r{run_id}'. By default empty.
+
+    Attributes
+    ----------
+    segments : list of RefCalcHistory or OptimizationHistory
+        The segments in the order in which they were run. A search gives
+        one segment for each of its optimizer runs.
+    """
+
     _ALLOWED_SEGMENT_CLASSES = (OptimizationHistory, RefCalcHistory)
 
     def __init__(self, base_path, ref_calc_dirs=None, search_calc_dirs=None):
@@ -66,6 +87,7 @@ class CalcTrajectory:
 
     @property
     def ref_R_values(self):
+        """R factors of all reference calculations, in order."""
         ref_Rs = []
         for segment in self.segments:
             if isinstance(segment, RefCalcHistory):

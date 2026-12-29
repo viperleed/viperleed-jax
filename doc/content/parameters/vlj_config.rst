@@ -79,9 +79,10 @@ The available settings are:
    the reference structure. This setting can therefore slightly change the
    amplitudes and the *R* factor.
 
-   ``True`` gives wrong results if a search starts from existing tensor files,
+   ``True`` gives wrong results if a new run starts from existing tensor files,
    and the occupations or vibration amplitudes were changed after the reference
-   calculation. Run a new reference calculation in this case.
+   calculation, e.g., by a search in an earlier run. Run a new reference
+   calculation in this case. Several search blocks in one run are not affected.
 
    **Default**: ``False``. Alternative name: ``recalc``.
 
@@ -96,8 +97,11 @@ The available settings are:
 
    Alternative names: ``t_leed_lmax``, ``l_max``, ``lmax``.
 
--  ``use_symmetry`` (experimental): Whether the calculation of the propagators
-   makes use of the symmetry of the slab. ``True`` or ``False``. This can make
-   the calculation much faster.
+-  ``use_symmetry``: Whether the calculation of the propagators makes use of
+   the symmetry of the slab. ``True`` or ``False``. This can make the
+   calculation much faster. The results are the same as with ``False``.
+   Atoms linked by a symmetry operation of the slab share a propagator. Atoms
+   that a ``CONSTRAIN`` line of DISPLACEMENTS links by another matrix (e.g.,
+   one that involves *z*, shears or scales the displacements) get their own.
 
    **Default**: ``True``. Alternative name: ``symmetry``.

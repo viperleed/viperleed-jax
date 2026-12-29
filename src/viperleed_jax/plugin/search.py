@@ -82,9 +82,12 @@ def run_search(slab, rpars):
 
     viperleed.calc selects the block (rpars.search_index), and moves
     on to the next blocks and repeats loops after the search, as for
-    every search backend. The optimization starts from the reference
-    structure of the tensors, displaced by the OFFSETS of DISPLACEMENTS
-    (if any), not from the result of earlier blocks.
+    every search backend. The optimization starts from the current
+    structure of `slab`, i.e., from the result of the previous block,
+    if any. The ranges of DISPLACEMENTS are relative to this start. The
+    OFFSETS of DISPLACEMENTS are not applied here: viperleed.calc
+    applies them to `slab`, once per calculation, for all backends.
+    The result is never worse than the start (see OptimizerIterator).
 
     Parameters
     ----------
@@ -109,8 +112,7 @@ def run_search(slab, rpars):
     displacements = read_displacements()
     search_block = _get_current_search_block(displacements, rpars)
     tensor_path = find_tensors(rpars)
-    _optimize_block(slab, rpars, search_block, displacements.offsets,
-                    tensor_path)
+    _optimize_block(slab, rpars, search_block, tensor_path)
 
 
 def _export_parameter_space(parameter_space, label):
@@ -159,7 +161,7 @@ def _get_current_search_block(displacements, rpars):
     return search_block
 
 
-def _optimize_block(slab, rpars, search_block, offsets, tensor_path):
+def _optimize_block(slab, rpars, search_block, tensor_path):
     """Optimize the structure for one search block of DISPLACEMENTS."""
     # Import the heavy parts only now
     # pylint: disable=import-outside-toplevel
@@ -177,8 +179,6 @@ def _optimize_block(slab, rpars, search_block, offsets, tensor_path):
 
     # create the raw parameter space (without applying DISPLACEMENTS yet)
     parameter_space = setup_tl_parameter_space(slab, rpars)
-    if offsets is not None:
-        parameter_space.apply_offsets(offsets)
 
     # apply the current search block (generates constraints and bounds)
     parameter_space.apply_search_segment(search_block)

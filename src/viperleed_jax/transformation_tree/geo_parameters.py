@@ -1,8 +1,8 @@
 """Module geo_parameters."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2024-08-30'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 import numpy as np
@@ -32,6 +32,7 @@ class GeoLeafNode(AtomicLinearNode):
         dof = 3
         super().__init__(dof=dof, atom=atom)
         self.symrefm = atom.atom.symrefm
+        self.starting_value = atom.starting_displacement
         self._name = f'#{self.num} ({self.element})'
 
 
@@ -223,6 +224,18 @@ class GeoLinkedConstraint(GeoConstraintNode):
 
 
 class GeoTree(DisplacementTree):
+    """Tree for geometric parameters, i.e., atomic displacements.
+
+    Calling the tree returns the displacements with respect to the
+    reference calculation, shape (n_scatterers, 3). They are in Angstrom and
+    LEED coordinates (z, x, y), with positive z into the bulk.
+
+    Parameters
+    ----------
+    atom_basis : AtomBasis
+        The atom basis to be used for the tree.
+    """
+
     def __init__(self, atom_basis):
         self._leaf_node = GeoLeafNode
         self._symmetry_node = GeoSymmetryConstraint
@@ -257,19 +270,27 @@ class GeoTree(DisplacementTree):
         )
 
     def _post_process_values(self, raw_values):
-        # reshape to (n_atoms, 3)
-        return super()._post_process_values(raw_values).reshape(-1, 3)
+        # reshape to (n_atoms, 3), and add the result of the previous block
+        displacements = super()._post_process_values(raw_values)
+        return displacements.reshape(-1, 3) + self.ref_calc_values
 
     def is_centered(self):
         """Check if the geometric tree is centered."""
         super().is_centered()
         mid_range_displacements = self(np.array([0.5] * self.root.dof))
-        return np.sum(np.abs(mid_range_displacements)) < EPS
+        return (
+            np.sum(np.abs(mid_range_displacements - self.ref_calc_values))
+            < EPS
+        )
 
     @property
     def ref_calc_values(self):
-        """Return the reference calculation values for all leaves."""
-        return np.array([[0.0, 0.0, 0.0] for leaf in self.leaves])
+        """Return the displacements at the start, i.e., at zero change."""
+        return np.array([leaf.starting_value for leaf in self.leaves])
+
+    @property
+    def _raw_ref_values(self):
+        return np.zeros_like(self.ref_calc_values)
 
     def _parameter_name(self, leaf, test_array):
         # perform sanity checks

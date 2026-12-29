@@ -5,10 +5,11 @@ viperleed.calc.
 """
 
 __authors__ = (
-    'Alexandra Mia Imre (@alexmiame)',
+    'Alexandra M. Imre (@alexmiame)',
     'Florian Kraushofer (@fkraushofer)',
 )
 __created__ = '2024-08-29'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 
 import logging
 
@@ -63,6 +64,26 @@ def ps_list_to_array(ps_list):
 
 
 def interpolate_phaseshift(phaseshifts, ps_energies, interp_energy, el_id, l):
+    """Interpolate one phaseshift linearly to the given energy.
+
+    Parameters
+    ----------
+    phaseshifts : numpy.ndarray, shape (n_species, n_energies, n_l)
+        The tabulated phaseshifts.
+    ps_energies : numpy.ndarray, shape (n_energies,)
+        The energies of the tabulated phaseshifts.
+    interp_energy : float
+        The energy at which to interpolate, in the units of `ps_energies`.
+    el_id : int
+        Index of the species.
+    l : int
+        Angular momentum quantum number.
+
+    Returns
+    -------
+    float
+        The interpolated phaseshift.
+    """
     return np.interp(interp_energy, ps_energies, phaseshifts[el_id, :, l])
 
 
@@ -82,6 +103,11 @@ def regrid_phaseshifts(old_grid, new_grid, phaseshifts):
 
 
 class Phaseshifts:
+    """Phaseshifts of all site-elements, interpolated to given energies.
+
+    Index with a SiteEl to get the phaseshifts of one site-element.
+    """
+
     def __init__(self, raw_phaseshifts, energies, l_max, phaseshift_map):
         """Class to handle phaseshifts.
 
@@ -104,6 +130,7 @@ class Phaseshifts:
         self._phaseshifts = self._phaseshifts.swapaxes(0, 1)
 
     def __getitem__(self, site_el):
+        """Return phaseshifts of `site_el`, shape (n_energies, l_max + 1)."""
         index = self.phaseshift_map[site_el]
         return self._phaseshifts[index, ...]
 

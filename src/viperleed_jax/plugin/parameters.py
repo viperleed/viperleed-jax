@@ -38,6 +38,7 @@ DEFAULTS = {
             'max_gens': 200,
             'pop': 30,
         },
+        'LBFGSB': {'grad': True},
         'SLSQP': {'grad': True, 'grad_damping': 0.1},
     },
     'VLJ_BATCH': {'atoms': -1, 'energies': -1},
@@ -105,6 +106,7 @@ class JaxParameters(PluginParameters):
              'lookback_gens': 'convergence_gens', 'pop_size': 'pop',
              'population': 'pop', 'tol': 'ftol', 'tolerance': 'ftol'},
         ),
+        'LBFGSB': ({'grad': bool}, {'use_grad': 'grad'}),
         'SLSQP': (
             {'grad': bool, 'grad_damping': float},
             {'gradient': 'grad', 'gradient_damping': 'grad_damping',

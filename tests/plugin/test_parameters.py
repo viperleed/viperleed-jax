@@ -74,6 +74,16 @@ class TestInterpret:
                                  'max_gens': 50, 'pop': 20}
         assert algo['SLSQP'] == {'grad': False, 'grad_damping': 0.1}
 
+    @pytest.mark.parametrize('flag', ('grad', 'use_grad'))
+    def test_algorithm_lbfgsb(self, flag, read_parameters):
+        """Check assignment of LBFGSB and of its setting."""
+        rpars = read_parameters(_SELECT_JAX,
+                                'VLJ_ALGO = CMAES, LBFGSB',
+                                f'VLJ_ALGO LBFGSB = {flag} false')
+        algo = rpars.backend_settings['viperleed-jax']['VLJ_ALGO']
+        assert algo['algorithms'] == ['CMAES', 'LBFGSB']
+        assert algo['LBFGSB'] == {'grad': False}
+
     def test_alias(self, read_parameters):
         """Check that VLJ_ALGORITHM is an alias of VLJ_ALGO."""
         rpars = read_parameters(_SELECT_JAX, 'VLJ_ALGORITHM = BFGS')
@@ -134,6 +144,8 @@ class TestInterpret:
                               ParameterUnknownFlagError),
         'algo unknown setting': ('VLJ_ALGO CMAES = grad true',
                                  ParameterUnknownFlagError),
+        'algo no damping': ('VLJ_ALGO LBFGSB = grad_damping 0.5',
+                            ParameterUnknownFlagError),
         'algo bad value': ('VLJ_ALGO CMAES = pop many', ParameterValueError),
         'algo bad bool': ('VLJ_ALGO BFGS = grad maybe', ParameterValueError),
         'batch zero': ('VLJ_BATCH = energies 0', ParameterRangeError),

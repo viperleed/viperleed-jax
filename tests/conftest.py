@@ -1,4 +1,3 @@
-import pickle
 from pathlib import Path
 
 import jax
@@ -17,6 +16,7 @@ from tests.viper_init_states import (
     state_fe2o3_012_converged,
     state_fe2o3_012_unrelaxed,
     state_fe3o4_111,
+    state_ir_100_2x2_o,
     state_pt_111_10x10_te,
 )
 from viperleed_jax.atom_basis import AtomBasis
@@ -51,28 +51,21 @@ def fe2o3_unrelaxed_input_path():
 
 @pytest.fixture(scope='session')
 def fe2o3_unrelaxed_tensor_path():
-    return LARGE_FILE_PATH / 'Fe2O3_012' / 'unrelaxed' / 'Tensors_001.zip'
+    return (
+        LARGE_FILE_PATH
+        / 'Fe2O3_012'
+        / 'unrelaxed'
+        / 'Tensors'
+        / 'Tensors_001.zip'
+    )
 
 
-@pytest.fixture(scope='session')
-def fe2o3_unrelaxed_pickle_path():
-    return LARGE_FILE_PATH / 'Fe2O3_012' / 'unrelaxed' / 'tensor.pckl'
-
-
-# Reading the zipped tensors takes 5+ minutes
+# Reading the zipped tensors takes about 20 seconds
 @pytest.fixture(scope='session')
 def fe2o3_read_tensor_zip(fe2o3_unrelaxed_tensor_path):
     return read_tensor_zip(
         fe2o3_unrelaxed_tensor_path, lmax=14, n_beams=38, n_energies=208
     )
-
-
-# Therefore, we have pickeled tensors for faster testing
-@pytest.fixture(scope='session')
-def fe2o3_pickled_tensor(fe2o3_unrelaxed_pickle_path):
-    with open(fe2o3_unrelaxed_pickle_path, 'rb') as f:
-        tensors = pickle.load(f)
-    return tensors
 
 
 # State after initialization (for slab and rpars)
@@ -84,9 +77,9 @@ def fe2o3_unrelaxed_state_after_init():
 
 
 @pytest.fixture(scope='session')
-def fe2o3_ref_data_fixed_lmax_12(fe2o3_pickled_tensor):
+def fe2o3_ref_data_fixed_lmax_12(fe2o3_read_tensor_zip):
     fixed_lmax = 12
-    tensor_tuple = tuple(fe2o3_pickled_tensor.values())
+    tensor_tuple = tuple(fe2o3_read_tensor_zip.values())
     return process_tensors(tensor_tuple, fix_lmax=fixed_lmax)
 
 

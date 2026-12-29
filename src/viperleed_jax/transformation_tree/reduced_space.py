@@ -1,3 +1,7 @@
+"""Module reduced_space."""
+
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
+
 import numpy as np
 
 from viperleed_jax.lib.math import EPS
@@ -105,10 +109,12 @@ class Zonotope:
 
     @property
     def dim(self) -> int:
+        """Dimension of the space that contains the zonotope."""
         return self.basis.shape[0]
 
     @property
     def order(self) -> int:
+        """Number of generators, i.e., of columns of the basis."""
         return self.basis.shape[1]
 
     def add_orthogonal_same_center(self, other: 'Zonotope'):

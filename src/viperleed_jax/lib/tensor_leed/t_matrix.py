@@ -1,7 +1,8 @@
 """Module t_matrix."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
+__authors__ = ('Alexandra M. Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
 __created__ = '2024-08-14'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 
 from functools import partial
 
@@ -49,7 +50,7 @@ def vib_dependent_tmatrix(l_max, phaseshifts, e_inside, vib_amp):
     e_inside : float
         Current energy (real number).
     vib_amp : float
-        Isotropic RMS vibration amplitude (in Bohr radii).
+        Isotropic RMS vibration amplitude (in Angstrom).
 
     Returns
     -------
@@ -165,6 +166,31 @@ def calculate_t_matrices(
     dynamic_vib_amps,
     energy_indices,
 ):
+    """Calculate the t-matrices of all scatterers.
+
+    Dynamic t-matrices are calculated and combined with the static ones.
+
+    Parameters
+    ----------
+    t_matrix_context : TMatrixContext
+        Static t-matrices and the data to map t-matrices to scatterers.
+    l_max : int
+        Maximum angular momentum quantum number. Compiled as static
+        argument.
+    batch_energies : int
+        Number of energies to process at once. Compiled as static argument.
+    phaseshifts : Phaseshifts
+        The interpolated phaseshifts. Compiled as static argument.
+    dynamic_vib_amps : array
+        Vibration amplitude in Angstrom for each dynamic t-matrix.
+    energy_indices : array of int
+        Indices of the energies for which to calculate t-matrices.
+
+    Returns
+    -------
+    array, shape (n_indices, n_scatterers, l_max + 1)
+        The t-matrices.
+    """
     # Process one energy at a time to reduce memory usage.
     energy_indices = jnp.array(energy_indices)
 

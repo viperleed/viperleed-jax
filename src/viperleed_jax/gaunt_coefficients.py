@@ -1,8 +1,8 @@
 """Module gaunt_coefficients."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
+__authors__ = ('Alexandra M. Imre (@alexmiame)', 'Paul Haidegger (@Paulhai7)')
 __created__ = '2024-01-03'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 from functools import partial
@@ -15,19 +15,24 @@ from jax import jit, vmap
 
 from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.dense_quantum_numbers import (
-    DENSE_QUANTUM_NUMBERS,
+    DENSE_L,
+    DENSE_M,
     MAXIMUM_LMAX,
 )
 
 # load precalculated coefficients
-_REDUCED_GAUNT_COEFFICIENTS = jnp.load(
-    Path(__file__).parent / 'gaunt_coefficients.npy', allow_pickle=False
-)
+with np.load(
+    Path(__file__).parent / 'gaunt_coefficients.npz', allow_pickle=False
+) as _file:
+    _REDUCED_GAUNT_COEFFICIENTS = jnp.asarray(_file['gaunt_coefficients'])
 
-_DENSE_L_2D = DENSE_QUANTUM_NUMBERS[MAXIMUM_LMAX][:, :, 0]
-_DENSE_LP_2D = DENSE_QUANTUM_NUMBERS[MAXIMUM_LMAX][:, :, 1]
-_DENSE_M_2D = DENSE_QUANTUM_NUMBERS[MAXIMUM_LMAX][:, :, 2]
-_DENSE_MP_2D = DENSE_QUANTUM_NUMBERS[MAXIMUM_LMAX][:, :, 3]
+# (l, m) for the rows and (l', m') for the columns
+_DENSE_L_2D, _DENSE_LP_2D = np.meshgrid(
+    DENSE_L[MAXIMUM_LMAX], DENSE_L[MAXIMUM_LMAX], indexing='ij'
+)
+_DENSE_M_2D, _DENSE_MP_2D = np.meshgrid(
+    DENSE_M[MAXIMUM_LMAX], DENSE_M[MAXIMUM_LMAX], indexing='ij'
+)
 
 
 def find_index(

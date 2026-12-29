@@ -1,11 +1,11 @@
 """Module parameter_space."""
 
 __authors__ = (
-    'Alexandra Mia Imre (@alexmiame)',
+    'Alexandra M. Imre (@alexmiame)',
     'Florian Kraushofer (@fkraushofer)',
 )
 __created__ = '2024-10-07'
-__copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 
@@ -65,10 +65,28 @@ class ConstructionOrder(IntEnum):
 
 
 class ZonotopeAccumulator:
+    """Collect the ranges for each root node, combining those of one root."""
+
     def __init__(self):
         self._accumulated = {}
 
     def add(self, key, zonotope, name):
+        """Add a zonotope to those already stored for `key`.
+
+        Parameters
+        ----------
+        key : hashable
+            The node to which the range applies.
+        zonotope : Zonotope
+            The range to add.
+        name : str
+            Name of the range. Names of combined ranges are joined.
+
+        Raises
+        ------
+        ValueError
+            If the zonotope is not orthogonal to the one stored for `key`.
+        """
         if key not in self._accumulated:
             self._accumulated[key] = (zonotope, name)
             return
@@ -94,7 +112,16 @@ class ZonotopeAccumulator:
 
 
 class TransformationTree(ABC):
-    """Abstract base class for a transformation tree."""
+    """Abstract base class for a transformation tree.
+
+    Parameters
+    ----------
+    name : str
+        Name of the tree.
+    root_node_name : str
+        Name given to the root node that `finalize_tree` creates on top
+        of all parentless nodes. No node exists before that call.
+    """
 
     def __init__(self, name, root_node_name):
         self.nodes = []
@@ -202,8 +229,13 @@ class LinearTree(InvertibleTransformationTree):
         """Create a root node that aggregates all root nodes in the subtree."""
         if self.finalized:
             raise ValueError('Subtree root has already been created.')
+        # TODO: "root" means two things here: self.roots are the parentless
+        # nodes of the unfinished forest, self.root (named root_node_name)
+        # is the single node created here. Rename self.roots (e.g. to
+        # top_nodes) so that "root" only means the finalized root.
         if not self.roots:
-            raise ValueError('No root nodes found in subtree.')
+            msg = 'Cannot finalize an empty tree (no nodes to aggregate).'
+            raise ValueError(msg)
         for root in self.roots:
             all_ancestors = [root, *root.ancestors]
             if not any(
@@ -256,6 +288,7 @@ class LinearTree(InvertibleTransformationTree):
         ]
 
     def collapsed_transformer(self):
+        """Return the transformer from the root to all leaves."""
         return self.root.collapse_transformer()
 
     @property
@@ -592,6 +625,13 @@ class DisplacementTree(LinearTree):
         """Create a zonotope for the leaf node from a bounds line."""
 
     def apply_bounds_line(self, bounds_line):
+        """Interpret a line with ranges, and store them for `apply_bounds`.
+
+        Parameters
+        ----------
+        bounds_line : GeoDeltaLine, VibDeltaLine or OccDeltaLine
+            The parsed line from the DISPLACEMENTS file.
+        """
         # resolve targets
         _, target_roots_and_primary_leaves = self._get_leaves_and_roots(
             bounds_line.targets
@@ -664,7 +704,13 @@ class DisplacementTree(LinearTree):
                 'Tree must be finalized before getting reference values.'
             )
 
+    @property
+    def _raw_ref_values(self):
+        """Return what the transformers give for the reference values."""
+        return self.ref_calc_values
+
     def get_parameter_names(self):
+        """Return a descriptive name for each free parameter of the tree."""
         if not self.finalized:
             raise ValueError(
                 'Tree must be finalized before generating parameter names.'
@@ -721,7 +767,7 @@ class DisplacementTree(LinearTree):
         pseudo_inverse = raw_trafo.pseudo_inverse()
 
         # get closest to the reference occupations
-        ref_parameters = pseudo_inverse(self.ref_calc_values)
+        ref_parameters = pseudo_inverse(self._raw_ref_values)
         leaf_values = self.__call__(ref_parameters)
 
         if np.sum(abs(leaf_values - self.ref_calc_values)) > EPS:

@@ -1,7 +1,7 @@
 """Module propagators."""
 
 __authors__ = (
-    'Alexandra Mia Imre (@alexmiame)',
+    'Alexandra M. Imre (@alexmiame)',
     'Paul Haidegger (@Paulhai7)',
     'Florian Kraushofer (@fkraushofer)',
 )
@@ -18,7 +18,7 @@ import numpy as np
 from viperleed.calc import LOGGER as logger
 
 from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
-from viperleed_jax.dense_quantum_numbers import DENSE_QUANTUM_NUMBERS
+from viperleed_jax.dense_quantum_numbers import DENSE_M
 from viperleed_jax.gaunt_coefficients import CSUM_COEFFS
 from viperleed_jax.lib.math import (
     EPS,
@@ -28,17 +28,41 @@ from viperleed_jax.lib.math import (
 )
 
 
+def _dense_mpp(l_max):
+    """Return m' - m for each pair of (l, m) in rows and (l', m') in columns."""
+    # AI: I don't fully understand this, technically it should be MPP = -M - MP
+    return DENSE_M[l_max][None, :] - DENSE_M[l_max][:, None]
+
+
 def calc_propagator(LMAX, c, c_sph_harm_components, kappa):
+    """Calculate the propagator for one displacement at one energy.
+
+    Parameters
+    ----------
+    LMAX : int
+        Maximum angular momentum quantum number.
+    c : array, shape (3,)
+        Displacement (z, x, y) in internal units, see
+        `atomic_units.to_internal_displacement_vector`.
+    c_sph_harm_components : array
+        Spherical harmonics for `c`, as returned by
+        `spherical_harmonics_components`. Passed in rather than computed
+        here: they do not depend on the energy, so we can compute them
+        beforehand and reuse for all energies.
+    kappa : complex
+        Wave number in atomic units.
+
+    Returns
+    -------
+    array, shape ((LMAX + 1)**2, (LMAX + 1)**2)
+        The propagator. The identity for a vanishing displacement.
+    """
     c_norm = safe_norm(c)
 
     BJ = bessel(kappa * c_norm, 2 * LMAX)
     YLM = c_sph_harm_components
 
-    dense_m_2d = DENSE_QUANTUM_NUMBERS[LMAX][:, :, 2]
-    dense_mp_2d = DENSE_QUANTUM_NUMBERS[LMAX][:, :, 3]
-
-    # AI: I don't fully understand this, technically it should be MPP = -M - MP
-    dense_mpp = dense_mp_2d - dense_m_2d
+    dense_mpp = _dense_mpp(LMAX)
 
     # pre-computed coeffs, capped to LMAX
     capped_coeffs = CSUM_COEFFS[
@@ -75,8 +99,15 @@ def calc_propagator(LMAX, c, c_sph_harm_components, kappa):
     )
 
 
+# Tolerance for the elements and singular values of symmetry operations
+OPERATION_ATOL = 1e-8
+# Tolerance for in-plane determinants. As the product of two singular values,
+# a determinant can deviate by the sum of their deviations.
+DETERMINANT_ATOL = 3 * OPERATION_ATOL
+
+
 def symmetry_operations(l_max, plane_symmetry_operation):
-    """_summary_
+    """Return the factors that apply an in-plane operation to a propagator.
 
     Parameters
     ----------
@@ -94,13 +125,10 @@ def symmetry_operations(l_max, plane_symmetry_operation):
         Whether the symmetry operation is a mirror operation. If True, the
         propagator should be transposed.
     """
-    dense_m_2d = DENSE_QUANTUM_NUMBERS[l_max][:, :, 2]
-    dense_mp_2d = DENSE_QUANTUM_NUMBERS[l_max][:, :, 3]
-    # AI: I don't fully understand this, technically it should be MPP = -M - MP
-    dense_mpp = dense_mp_2d - dense_m_2d
+    dense_mpp = _dense_mpp(l_max)
 
     plane_symmetry_det = np.linalg.det(plane_symmetry_operation)
-    if abs(plane_symmetry_det) - 1 > 1e-8:
+    if abs(abs(plane_symmetry_det) - 1) > DETERMINANT_ATOL:
         raise ValueError(
             'The determinant of the plane symmetry operation '
             'matrix must be 1 or -1.'
@@ -168,6 +196,37 @@ def calculate_propagators(
     l_max,
     use_symmetry=True,
 ):
+    """Calculate the propagators of all scatterers.
+
+    Parameters
+    ----------
+    propagtor_context : PropagatorContext
+        Static propagators and the data to map propagators to scatterers.
+    displacements : array, shape (n_displacements, 3)
+        Displacements (z, x, y) in internal units, see
+        `atomic_units.to_internal_displacement_vector`. One per dynamic
+        propagator with `use_symmetry`, otherwise one per scatterer.
+    energy_indices : array of int
+        Indices of the energies for which to calculate propagators.
+    batch_energies : int
+        Number of energies to process at once. Compiled as static argument.
+    batch_atoms : int
+        Number of displacements to process at once. Compiled as static
+        argument.
+    l_max : int
+        Maximum angular momentum quantum number. Compiled as static
+        argument.
+    use_symmetry : bool, optional
+        Whether to combine the dynamic propagators with the static ones,
+        and to obtain those of linked scatterers by symmetry. If False,
+        return the propagators for `displacements` directly. Compiled as
+        static argument. By default True.
+
+    Returns
+    -------
+    array, shape (n_indices, n_scatterers, (l_max + 1)**2, (l_max + 1)**2)
+        The propagators.
+    """
     # We want the final result indexed as (energies, atom_basis, lm, l'm')
     energy_indices = jnp.array(energy_indices)
 
@@ -179,11 +238,7 @@ def calculate_propagators(
     )
 
     # compute the factors multiplied onto the components
-    dense_m_2d = DENSE_QUANTUM_NUMBERS[l_max][:, :, 2]
-    dense_mp_2d = DENSE_QUANTUM_NUMBERS[l_max][:, :, 3]
-
-    # AI: I don't fully understand this, technically it should be MPP = -M - MP
-    dense_mpp = dense_mp_2d - dense_m_2d
+    dense_mpp = _dense_mpp(l_max)
 
     # pre-computed coeffs, capped to LMAX
     capped_coeffs = CSUM_COEFFS[

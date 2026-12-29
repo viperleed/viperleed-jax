@@ -30,7 +30,7 @@ dependencies = [
     'fortranformat',
     'joblib',
     'matplotlib',
-    'scipy',
+    'scipy>=1.15',
     ]
 
 keywords = [
@@ -42,10 +42,13 @@ keywords = [
 
 [project.optional-dependencies]
 dev = [
-    'pytest',
+    # pytest-cases 3.10 uses internals of pytest that changed in 9.1, see
+    # https://github.com/smarie/python-pytest-cases/issues/385
+    'pytest<9.1',
     'pytest-cases>=3.10',
     'pytest-mock',
     'pytest-subtests',
+    'sympy',   # for tools/precalculate_gaunt.py
     ]
 cuda12 = [
     'jax[cuda12]'
@@ -62,7 +65,7 @@ include = ["viperleed_jax*"]
 namespaces = true
 
 [tool.setuptools.package-data]
-viperleed_jax = ["*.npy"]
+viperleed_jax = ["*.npz"]
 
 
 [tool.pylint]

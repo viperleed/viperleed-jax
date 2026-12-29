@@ -27,7 +27,7 @@ def setup_tl_parameter_space(slab, rpars):
 
     Parameters
     ----------
-    slab : Slab
+    slab : viperleed.calc.classes.slab.Slab
         The slab object containing the atomic structure.
     rpars : Rparams
         The Run parameters from viperleed.calc.
@@ -59,7 +59,7 @@ def setup_tl_calculator(
 
     Parameters
     ----------
-    slab : Slab
+    slab : viperleed.calc.classes.slab.Slab
         The slab object containing the atomic structure.
     rpars : Rparams
         The Run parameters from viperleed.calc.

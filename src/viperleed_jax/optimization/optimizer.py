@@ -2,9 +2,10 @@
 
 __authors__ = (
     'Paul Haidegger (@PaulHai7)',
-    'Alexandra Mia Imre (@alexmiame)',
+    'Alexandra M. Imre (@alexmiame)',
 )
 __created__ = '2024-11-20'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 
@@ -25,6 +26,8 @@ from viperleed.calc.lib.time_utils import ExpiringTimer
 
 from viperleed_jax.analysis.optimization_history import OptimizationHistory
 
+_LOCAL_FTOL = 1e-8  # default ftol of the local (SLSQP, L-BFGS-B) optimizers
+
 
 class EarlyStopper:
     """Helper class to enforce the ftol condition."""
@@ -34,6 +37,16 @@ class EarlyStopper:
         self.prev_val = None
 
     def __call__(self, intermediate_result):
+        """Stop the optimizer if the function value changed by less than ftol.
+
+        The change is relative to the previous value, or absolute if that is
+        smaller than one.
+
+        Raises
+        ------
+        StopIteration
+            If the change is below ftol. Tells SciPy to stop.
+        """
         val = intermediate_result.fun
         if self.prev_val is not None:
             rel_change = abs(self.prev_val - val) / max(1.0, abs(self.prev_val))
@@ -180,15 +193,18 @@ class SciPyOptimizerBase:
         self._scale = np.where(std > 0, np.maximum(std, _MIN_SCALE), 1.0)
 
     def transform_bounds(self, x0):
+        """Return the bounds in the coordinates y of the optimizer."""
         bounds = [(0, 1)] * len(x0) if self.bounds is None else self.bounds
         x_min, x_max = np.array(bounds).T
         # The scale is positive: the transformed bounds keep their order
         return list(zip(self._scale * (x_min - x0), self._scale * (x_max - x0)))
 
     def transform_x(self, y, x0):
+        """Convert the optimizer coordinates `y` to parameters x."""
         return x0 + y / self._scale
 
     def transform_grad(self, grad_x):
+        """Convert a gradient with respect to x to one with respect to y."""
         return grad_x / self._scale
 
     def _warn_if_stalled(self, result):
@@ -213,6 +229,24 @@ class SciPyOptimizerBase:
 
 
 class SciPyNonGradOptimizer(SciPyOptimizerBase, NonGradOptimizer):
+    """Base class for SciPy optimizers without a user-supplied gradient.
+
+    Subclasses set the SciPy method, and may set `jac_strategy` to a
+    finite-difference scheme for methods that need a gradient.
+
+    Parameters
+    ----------
+    fun : callable
+        Objective function.
+    bounds : sequence of tuple, optional
+        Lower and upper bound of each parameter. By default (0, 1).
+    cholesky : numpy.ndarray, optional
+        Cholesky factor of the CMA-ES covariance, used to scale the
+        parameters. By default, they are not scaled.
+    **kwargs
+        Further options, e.g., `ftol` and `maxiter`.
+    """
+
     jac_strategy = None
 
     def __init__(self, fun, bounds=None, cholesky=None, **kwargs):
@@ -222,6 +256,18 @@ class SciPyNonGradOptimizer(SciPyOptimizerBase, NonGradOptimizer):
         )
 
     def __call__(self, x0):
+        """Minimize the objective function, starting from `x0`.
+
+        Parameters
+        ----------
+        x0 : numpy.ndarray
+            The normalized start parameters.
+
+        Returns
+        -------
+        OptimizationHistory
+            All function evaluations, and the final message.
+        """
         self._set_cholesky_related(x0)
         logger.info(self._start_message())
         opt_history = OptimizationHistory()
@@ -270,6 +316,27 @@ class SciPyNonGradOptimizer(SciPyOptimizerBase, NonGradOptimizer):
 
 
 class SciPyGradOptimizer(SciPyOptimizerBase, GradOptimizer):
+    """Base class for SciPy optimizers that use a gradient.
+
+    Parameters
+    ----------
+    fun : callable
+        Objective function.
+    grad : callable, optional
+        Gradient of `fun`. Required if `fun_and_grad` is not given.
+    fun_and_grad : callable, optional
+        Function that returns the value and the gradient of `fun`.
+    bounds : sequence of tuple, optional
+        Lower and upper bound of each parameter. By default (0, 1).
+    grad_damp_factor : optional
+        Deprecated, has no effect.
+    cholesky : numpy.ndarray, optional
+        Cholesky factor of the CMA-ES covariance, used to scale the
+        parameters. By default, they are not scaled.
+    **kwargs
+        Further options, e.g., `ftol` and `maxiter`.
+    """
+
     def __init__(
         self,
         fun=None,
@@ -294,6 +361,18 @@ class SciPyGradOptimizer(SciPyOptimizerBase, GradOptimizer):
             )
 
     def __call__(self, x0):
+        """Minimize the objective function, starting from `x0`.
+
+        Parameters
+        ----------
+        x0 : numpy.ndarray
+            The normalized start parameters.
+
+        Returns
+        -------
+        OptimizationHistory
+            All function evaluations, and the final message.
+        """
         self._set_cholesky_related(x0)
         logger.info(self._start_message())
         opt_history = OptimizationHistory(algorithm=self.method)
@@ -362,16 +441,19 @@ class LBFGSBOptimizer(SciPyGradOptimizer):
             having a lot function calls without the gradient (e.g., in SLSQP).
         bounds: Since the parameters are normalized, all bounds are by default
             set to [0,1].
-        ftol: Convergence condition that sets a lower limit on the difference
-            in function value between two iterations. A higher value has been
-            shown to lead to a faster termination without significantly
-            changing the R factor. It can even be set to 1e-6 for a faster
-            convergence, but this slightly worsens the R factor.
+        ftol: Convergence condition that sets a lower limit on the relative
+            reduction in function value between two iterations. The default
+            is the same as for SLSQP. On the Ag(100) test system, 1e-5 to
+            1e-9 all end at the SLSQP result within 1e-6 in R, with 11 to
+            14 function and gradient evaluations after CMA-ES. A small
+            value is safer on an ill-conditioned R factor, where a large
+            ftol can stop far from the minimum.
         maxiter: Maximal number of iterations for the algorithm. Usually, the
             algorithm stops earlier due to convergence.
     """
 
     method = 'L-BFGS-B'
+    use_bounds = True
     combined_fun_and_grad = True
 
     def __init__(
@@ -381,7 +463,7 @@ class LBFGSBOptimizer(SciPyGradOptimizer):
         fun_and_grad=None,
         bounds=None,
         grad_damp_factor=None,  # deprecated, no effect
-        ftol=1e-5,
+        ftol=_LOCAL_FTOL,
         **kwargs,
     ):
         super().__init__(
@@ -430,7 +512,7 @@ class SLSQPOptimizer(SciPyGradOptimizer):
         fun_and_grad=None,
         bounds=None,
         grad_damp_factor=None,  # deprecated, no effect
-        ftol=1e-8,
+        ftol=_LOCAL_FTOL,
         **kwargs,
     ):
         super().__init__(
@@ -577,12 +659,6 @@ class CMAESOptimizer(NonGradOptimizer):
                 )
                 break
 
-        # Warn if parameters are close to bounds
-        if (generation[fun_value.argmin()] < 0.1).any() or (
-            generation[fun_value.argmin()] > 0.9
-        ).any():
-            logger.warning('Parameter(s) close to the bounds!')
-
         # Create result object
         opt_history.mark_complete(
             message=termination_message,
@@ -694,16 +770,22 @@ def create_resample_and_evaluate(
 
 
 class CGOptimizer(SciPyGradOptimizer):
+    """Conjugate-gradient optimizer. Does not use bounds."""
+
     method = 'CG'
     use_bounds = False
 
 
 class TNCOptimizer(SciPyGradOptimizer):
+    """Truncated-Newton optimizer with bounds."""
+
     method = 'TNC'
     use_bounds = True
 
 
 class BFGSOptimizer(SciPyGradOptimizer):
+    """BFGS optimizer. Does not use bounds. See also LBFGSBOptimizer."""
+
     method = 'BFGS'
     use_bounds = False
     use_early_stopper = True
@@ -730,13 +812,17 @@ class GradFreeSLSQPOptimizer(SciPyNonGradOptimizer):
     use_bounds = True
     jac_strategy = '2-point'
 
-    def __init__(self, fun, bounds=None, cholesky=None, ftol=1e-8, **kwargs):
+    def __init__(
+        self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs
+    ):
         super().__init__(
             fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
         )
 
 
 class GradFreeBFGSOptimizer(SciPyNonGradOptimizer):
+    """BFGS with finite-difference gradients."""
+
     method = 'BFGS'
     use_bounds = True
     jac_strategy = '2-point'
@@ -744,16 +830,29 @@ class GradFreeBFGSOptimizer(SciPyNonGradOptimizer):
 
 
 class GradFreeLBFGSBOptimizer(SciPyNonGradOptimizer):
+    """L-BFGS-B with finite-difference gradients. See LBFGSBOptimizer."""
+
     method = 'L-BFGS-B'
     use_bounds = True
     jac_strategy = '2-point'
 
+    def __init__(
+        self, fun, bounds=None, cholesky=None, ftol=_LOCAL_FTOL, **kwargs
+    ):
+        super().__init__(
+            fun, bounds=bounds, cholesky=cholesky, ftol=ftol, **kwargs
+        )
+
 
 class PowellOptimizer(SciPyNonGradOptimizer):
+    """Powell optimizer, which does not need gradients."""
+
     method = 'Powell'
     use_bounds = True
 
 
 class NelderMeadOptimizer(SciPyNonGradOptimizer):
+    """Nelder-Mead (simplex) optimizer, which does not need gradients."""
+
     method = 'Nelder-Mead'
     use_bounds = True

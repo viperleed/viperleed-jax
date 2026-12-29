@@ -1,7 +1,8 @@
 """Module analysis.ref_calc_history."""
 
-__authors__ = ('Alexandra Mia Imre (@alexmiame)',)
+__authors__ = ('Alexandra M. Imre (@alexmiame)',)
 __created__ = '2025-12-19'
+__copyright__ = 'Copyright (c) 2023-2026 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
 
@@ -12,6 +13,20 @@ from viperleed.calc.constants import DEFAULT_OUT
 
 
 class RefCalcHistory:
+    """R factor of a reference calculation, read from its history folder.
+
+    Parameters
+    ----------
+    history_dir : path-like
+        The history directory of the run that contains the reference
+        calculation.
+
+    Attributes
+    ----------
+    ref_R : float
+        The R factor of the reference calculation.
+    """
+
     # TODO: implement functionality to read and store ref-calc duration and timestamp
 
     def __init__(self, history_dir):

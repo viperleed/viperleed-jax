@@ -179,6 +179,12 @@ def test_normalize_identity():
 
 
 def test_normalize_collapse():
+    """Normalize a zonotope that was projected from 3D to 2D.
+
+    The cube [-1, 1]^3 is mapped with (x, y, z) -> (x + y, z), which gives the
+    rectangle [-2, 2] x [-1, 1]. normalize() must return a 2D transformer that
+    maps the unit square [0, 1]^2 onto this rectangle.
+    """
     B = np.eye(3)
     ranges = np.array([[-1, -1, -1], [1, 1, 1]])
     W = np.array([[1, 1, 0], [0, 0, 1]])  # collapse dims 0&1 into first output
@@ -188,8 +194,16 @@ def test_normalize_collapse():
     # Bm rank is 2 => T.in_dim=2, T.out_dim=2
     assert T.in_dim == 2
     assert T.out_dim == 2
-    # weights should be orthonormal: W.T @ W == I
-    assert np.allclose(T.weights.T @ T.weights, np.eye(2), atol=1e-8)
+    # The columns are orthogonal. Their lengths are the widths of the ranges
+    # along them: x + y is in [-2, 2], z in [-1, 1].
+    assert T.weights.T @ T.weights == pytest.approx(np.diag([4**2, 2**2]))
+    # The unit square maps onto the full ranges
+    corners = {
+        tuple(np.round(T(np.array(u)), 10))
+        for u in [(0, 0), (0, 1), (1, 0), (1, 1)]
+    }
+    assert corners == {(-2, -1), (-2, 1), (2, -1), (2, 1)}
+
 
 # --- Tests for is_orthogonal_to ---
 
