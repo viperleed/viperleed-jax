@@ -13,6 +13,7 @@ import numpy as np
 from jax import numpy as jnp
 from viperleed.calc import LOGGER as logger
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.lib.tensor_leed.t_matrix import (
     calculate_t_matrices,
     vib_dependent_tmatrix,

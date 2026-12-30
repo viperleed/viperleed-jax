@@ -169,7 +169,6 @@ def test_next_step_starts_from_clipped_best_so_far(second):
     target = np.array([1.4, 0.5])      # outside the limits
     start = np.array([0.5, 0.5])
     iterator = _make_iterator(['BFGS', second], target=target, start=start)
-    iterator.rpars.vlj_algo_settings['LBFGSB'] = {'grad': True}
     first_calls = []
     calc_R = iterator.calculator.R
     iterator.calculator.R = lambda x: first_calls.append(x.copy()) or calc_R(x)

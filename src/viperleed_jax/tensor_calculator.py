@@ -11,7 +11,6 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 import numpy as np
-import interpax
 from interpax import CubicSpline
 from viperleed.calc import LOGGER as logger
 from viperleed.calc.files.iorfactor import (
@@ -19,10 +18,10 @@ from viperleed.calc.files.iorfactor import (
     prepare_rfactor_energy_ranges,
 )
 from viperleed.calc.lib import leedbase
-from viperleed.calc.lib import dynamic_numerical_lib as dnl
 from viperleed.calc.lib import spline_interpolation
 
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax import utils
 from viperleed_jax.batching import Batching
 from viperleed_jax.constants import BOHR, HARTREE
@@ -45,23 +44,12 @@ from viperleed_jax.lib_intensity import (
     intensity_prefactors,
     sum_intensity,
 )
+from viperleed_jax.numerical_library import with_jax
+from viperleed_jax.plugin.parameters import get_settings
 from viperleed.calc.lib.rfactor.pendry import r_pendry
 from viperleed.calc.lib.rfactor.selection import select_rfactor_by_name
 from viperleed.calc.lib.rfactor.utils import average_beam_array
 
-
-### SWAP NumPy and SciPy for JAX and Interpax ###
-
-# swap out numpy for jax.numpy
-dnl.xp = jnp
-dnl.stop_gradient = jax.lax.stop_gradient
-# swap bincount, vmap and segement_sum
-dnl.bincount = jnp.bincount
-dnl.vmap = jax.vmap
-dnl.segment_sum = jax.ops.segment_sum
-# swap out scipy spline for interpax spline
-dnl.CubicSpline = partial(interpax.CubicSpline, check=False)
-dnl.PPoly = interpax.PPoly
 
 # JIT average_beam_array
 average_beam_array = jax.jit(
@@ -105,9 +93,10 @@ class TensorLEEDCalculator:
         self.ref_calc_params = ref_calc_params
         self.ref_calc_result = ref_calc_result
         self.phaseshifts = phaseshifts
+        settings = get_settings(rparams)
 
         if recalculate_ref_t_matrices is None:
-            self.recalculate_ref_t_matrices = rparams.VLJ_CONFIG[
+            self.recalculate_ref_t_matrices = settings['VLJ_CONFIG'][
                 'recalc_ref_t_matrices'
             ]
         else:
@@ -124,7 +113,7 @@ class TensorLEEDCalculator:
             )
             self.interpolation_deg = interpolation_deg
         self.bc_type = bc_type
-        self.use_symmetry = rparams.VLJ_CONFIG['use_symmetry']
+        self.use_symmetry = settings['VLJ_CONFIG']['use_symmetry']
 
         # get beam correspondence
         # note that beams with no experimental correspondence are assigned -1
@@ -195,8 +184,8 @@ class TensorLEEDCalculator:
 
         self.delta_amp_prefactors = self._calc_delta_amp_prefactors()
 
-        self._requested_batch_energies = rparams.VLJ_BATCH['energies']
-        self._requested_batch_atoms = rparams.VLJ_BATCH['atoms']
+        self._requested_batch_energies = settings['VLJ_BATCH']['energies']
+        self._requested_batch_atoms = settings['VLJ_BATCH']['atoms']
 
         # default R-factor is Pendry
         self.rfactor_func = r_pendry
@@ -304,6 +293,7 @@ class TensorLEEDCalculator:
         """Select the R-factor function by its name."""
         self.rfactor_func = select_rfactor_by_name(rfactor_name)
 
+    @with_jax  # viperleed's spline interpolation must use JAX
     def set_experiment_intensity(self, comp_intensities, comp_energies):
         """Set the intensities to which calculated ones are compared.
 
@@ -670,6 +660,7 @@ class TensorLEEDCalculator:
             self.bc_type,
         )
 
+    @with_jax  # viperleed's R factor must use JAX
     def R(self, free_params, groups=None, **kwargs):
         """Evaluate R-factor."""
         if self.comp_intensities is None:
@@ -987,6 +978,7 @@ def batch_delta_amps(
     return jax.lax.map(calc_energy, energy_ids)
 
 
+@with_jax  # Traced with JAX also when called directly
 @partial(
     jax.jit,
     static_argnames=(

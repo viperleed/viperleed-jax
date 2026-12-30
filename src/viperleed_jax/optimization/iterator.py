@@ -10,6 +10,7 @@ from viperleed.calc import LOGGER as logger
 
 from viperleed_jax import optimization
 from viperleed_jax.analysis.optimization_history import OptimizationHistory
+from viperleed_jax.plugin.parameters import get_settings
 from viperleed_jax.utils import get_best_v0r_on_grid
 
 _MAX_NAMES_AT_LIMITS = 10  # parameter names listed in a warning
@@ -37,10 +38,12 @@ class OptimizerIterator:
         :param calculator: The calculator object to be used for optimization.
         """
         self.rpars = rpars
+        self._settings = get_settings(rpars)
         self.calculator = calculator
         self.parameter_names = calculator.parameter_space.get_parameter_names()
         self._cholesky = None # default to None
-        self._upcoming_optimizers = self.rpars.VLJ_ALGO.copy()
+        algorithms = self._settings['VLJ_ALGO']['algorithms']
+        self._upcoming_optimizers = list(algorithms)
         self._done_optimizers = []
         self._unshifted_start = None
         self._start_R = None   # evaluated when the first step runs
@@ -113,7 +116,7 @@ class OptimizerIterator:
     @property
     def cholesky(self):
         """If enabled and available, return the Cholesky factor."""
-        if not self.rpars.VLJ_CONFIG['precondition']:
+        if not self._settings['VLJ_CONFIG']['precondition']:
             return None
         return self._cholesky
 
@@ -122,7 +125,7 @@ class OptimizerIterator:
         """Return the reference point (with the preoptimized V0r)."""
         if self._unshifted_start is None:
             center = self.calculator.parameter_space.reference_parameters()
-            if self.rpars.VLJ_CONFIG['preoptimize_v0r']:
+            if self._settings['VLJ_CONFIG']['preoptimize_v0r']:
                 best_v0r_param = get_best_v0r_on_grid(
                     self.calculator, parameters=center
                 )
@@ -331,20 +334,19 @@ class OptimizerIterator:
 
     def _get_cmaes_optimizer(self):
         logger.debug('Preparing CMA-ES optimizer.')
+        cmaes = self._settings['VLJ_ALGO']['CMAES']
         return optimization.optimizer.CMAESOptimizer(
             fun=self.calculator.R,
-            n_generations=self.rpars.vlj_algo_settings['CMAES']['max_gens'],
-            pop_size=self.rpars.vlj_algo_settings['CMAES']['pop'],
-            ftol=self.rpars.vlj_algo_settings['CMAES']['ftol'],
-            convergence_gens=self.rpars.vlj_algo_settings['CMAES'][
-                'convergence_gens'
-            ],
+            n_generations=cmaes['max_gens'],
+            pop_size=cmaes['pop'],
+            ftol=cmaes['ftol'],
+            convergence_gens=cmaes['convergence_gens'],
             log_level=int(self.rpars.LOG_LEVEL),
         )
 
     def _get_slsqp_optimizer(self):
         logger.debug('Preparing SLSQP optimizer.')
-        if self.rpars.vlj_algo_settings['SLSQP']['grad']:
+        if self._settings['VLJ_ALGO']['SLSQP']['grad']:
             return optimization.optimizer.SLSQPOptimizer(
                 fun=self.calculator.R,
                 grad=self.calculator.grad_R,
@@ -359,7 +361,7 @@ class OptimizerIterator:
 
     def _get_bfgs_optimizer(self):
         logger.debug('Preparing BFGS optimizer.')
-        if self.rpars.vlj_algo_settings['BFGS']['grad']:
+        if self._settings['VLJ_ALGO']['BFGS']['grad']:
             return optimization.optimizer.BFGSOptimizer(
                 fun=self.calculator.R,
                 grad=self.calculator.grad_R,
@@ -372,9 +374,7 @@ class OptimizerIterator:
 
     def _get_lbfgsb_optimizer(self):
         logger.debug('Preparing L-BFGS-B optimizer.')
-        # Callers without L-BFGS-B settings: use the defaults
-        settings = self.rpars.vlj_algo_settings.get('LBFGSB', {})
-        if settings.get('grad', True):
+        if self._settings['VLJ_ALGO']['LBFGSB']['grad']:
             return optimization.optimizer.LBFGSBOptimizer(
                 fun=self.calculator.R,
                 grad=self.calculator.grad_R,

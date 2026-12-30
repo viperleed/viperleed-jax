@@ -8,6 +8,7 @@ from functools import partial
 import jax
 from jax import numpy as jnp
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.constants import ATOM_Z_DIR_ID, DISP_Z_DIR_ID
 from viperleed_jax.transformation_tree.derived_quantities import (
     DerivedQuantitySingleTree,

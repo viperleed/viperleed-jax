@@ -13,6 +13,7 @@ from viperleed_jax.atom_basis import AtomBasis
 from viperleed_jax.files import phaseshifts as ps
 from viperleed_jax.files.tensors import read_tensor_zip
 from viperleed_jax.parameter_space import ParameterSpace
+from viperleed_jax.plugin.parameters import get_settings
 from viperleed_jax.ref_calc_data import process_tensors
 from viperleed_jax.tensor_calculator import TensorLEEDCalculator
 from viperleed_jax.utils import check_jax_devices, check_jax_compilation_cache
@@ -161,11 +162,12 @@ def setup_tl_calculator(
 
 def _determine_l_max(rpars, tensors):
     """Return the l_max given in VLJ_CONFIG, or the highest l in `tensors`."""
-    if rpars.VLJ_CONFIG['t-leed-l_max'] == -1:
+    l_max = get_settings(rpars)['VLJ_CONFIG']['t-leed-l_max']
+    if l_max == -1:
         # use the highest l that the reference calculation has used. This
         # can be smaller than LMAX.max, the highest one it may use.
         # NB: there is one phaseshift more than l_max, for l = 0
         return int(max(tensors[0].n_phaseshifts_per_energy)) - 1
 
     # use the l_max from the rparams
-    return rpars.VLJ_CONFIG['t-leed-l_max']
+    return l_max

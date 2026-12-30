@@ -5,14 +5,12 @@ __created__ = '2024-08-28'
 __copyright__ = 'Copyright (c) 2023-2025 ViPErLEED developers'
 __license__ = 'GPLv3+'
 
-import logging
 import os
 import shutil
 import tempfile
 from pathlib import Path
 
 from viperleed.calc import LOGGER
-from viperleed.calc.classes.search_backends import SearchBackend
 from viperleed.calc.files.new_displacements.file import DisplacementsFile
 from viperleed.calc.run import run_calc
 
@@ -45,8 +43,9 @@ def calculator_from_paths(
     tensor_path : path-like
         Path to the tensor file, which contains the pre-calculated tensors for
         the calculator.
-    displacements_path : path-like
-        Path to the DISPLACEMENTS file, which contains the displacements data.
+    displacements_path : path-like, optional
+        Path to the DISPLACEMENTS file, which contains the displacements
+        data. If not given, the DISPLACEMENTS file in `inputs_path`.
     displacements_id : int, optional
         The index of the displacements block to use from the DISPLACEMENTS file.
         Defaults to 0, which means the first block will be used.
@@ -71,11 +70,10 @@ def calculator_from_paths(
     # create parameter space
     parameter_space = setup_tl_parameter_space(slab, rpars)
 
-    if displacements_path is not None:
-        disp_file = DisplacementsFile()
-        disp_file.read(displacements_path)
-    else:
-        disp_file = rpars.vlj_displacements
+    if displacements_path is None:
+        displacements_path = Path(inputs_path) / 'DISPLACEMENTS'
+    disp_file = DisplacementsFile()
+    disp_file.read(displacements_path)
 
     if disp_file.offsets is not None:
         LOGGER.debug('Applying offsets from displacements file.')
@@ -113,10 +111,7 @@ def run_viperleed_initialization(calc_path):
         try:
             exit_code, state_recorder = run_calc(
                 'tmp_init',
-                preset_params={
-                    'RUN': [0],
-                    'BACKEND': {'search': SearchBackend.VLJ},
-                },
+                preset_params={'RUN': [0]},
             )
         finally:  # always change back to the original directory
             os.chdir(home)
@@ -125,9 +120,6 @@ def run_viperleed_initialization(calc_path):
         msg = f'ViPErLEED Initialization failed with exit code {exit_code}.'
         raise RuntimeError(msg)
 
-    console_handler = logging.StreamHandler()
-
-    LOGGER.addHandler(console_handler)
     LOGGER.info('ViPErLEED initialization successful')
 
     # get slab and rparams from state

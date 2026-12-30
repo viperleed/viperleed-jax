@@ -9,6 +9,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
+
 MAXIMUM_LMAX = 18
 
 # Quantum numbers in the order (0, 0), (1, -1), (1, 0), (1, 1), (2, -2), ...

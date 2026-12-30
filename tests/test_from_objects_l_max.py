@@ -12,6 +12,7 @@ from tests.fixtures import cu_111_dynamic_l_max as dynamic
 from tests.fixtures import cu_111_fixed_l_max as fixed
 from viperleed_jax import from_objects
 from viperleed_jax.from_state import run_viperleed_initialization
+from viperleed_jax.plugin.parameters import get_settings
 
 _SOURCES = [
     pytest.param(fixed, id='LMAX=10'),
@@ -31,7 +32,7 @@ def states():
 def _calculator(states, source, **config):
     """Return the calculator that calc/vlj/search.py would use."""
     slab, rpars = copy.deepcopy((states[source].slab, states[source].rpars))
-    rpars.VLJ_CONFIG.update(config)
+    get_settings(rpars)['VLJ_CONFIG'].update(config)
     return from_objects.setup_tl_calculator(
         slab,
         rpars,

@@ -12,6 +12,7 @@ import numpy as np
 from jax import lax
 from jax.scipy.special import logit as jax_logit
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.lib.math import EPS
 
 

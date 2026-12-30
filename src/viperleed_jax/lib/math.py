@@ -13,6 +13,7 @@ import numpy as np
 from jax.scipy.special import sph_harm_y
 from spbessax import functions
 
+from viperleed_jax import jax_config  # noqa: F401  # Configure JAX
 from viperleed_jax.dense_quantum_numbers import DENSE_L, DENSE_M, MAXIMUM_LMAX
 
 # numerical epsilon to avoid division by zero
